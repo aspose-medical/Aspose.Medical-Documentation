@@ -7,9 +7,9 @@ url: /net/developer-guide/restrictions/supported-image-data-transfer-syntaxes/
 
 # Supported Image Data Transfer Syntaxes
 
-> **Note:** Currently, Aspose.Medical for .NET supports only a restricted set of JPEG codecs. All codecs are implemented in pure C# and are platform-independent. Our team is actively working on adding support for additional codecs in future releases.
+The library supports the image transfer syntaxes below, subject to each codec's pixel layout and bit-depth limits. Codec support governs decoding, rendering, and transcoding; a recognized UID alone does not guarantee that its Pixel Data can be decoded.
 
-The following table lists all standard DICOM transfer syntaxes and their current support status in Aspose.Medical for .NET:
+The table covers supported image transfer syntaxes and selected unsupported alternatives. It is not an exhaustive list of DICOM transfer syntaxes.
 
 | Transfer Syntax Name                                                                    | UID                     | Description                                 | Support Status | Notes                                                 |
 | --------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------- | -------------- | ----------------------------------------------------- |
@@ -36,10 +36,16 @@ The following table lists all standard DICOM transfer syntaxes and their current
 | **JPEG XL Transfer Syntaxes**                                                           |                         |                                             |                |                                                       |
 | JPEG XL Lossless                                                                        | 1.2.840.10008.1.2.4.110 | Lossless JPEG XL                            | Supported      | Encode supports Monochrome1/2, RGB, YBR_FULL, YBR_FULL_422, YBR_PARTIAL_422 photometric interpretations |
 | JPEG XL JPEG Recompression                                                              | 1.2.840.10008.1.2.4.111 | JPEG XL JPEG Recompression                  | Partially Supported | Decode supported; encode not yet implemented     |
-| JPEG XL                                                                                 | 1.2.840.10008.1.2.4.112 | Lossy or lossless JPEG XL                   | Supported      | Encode supports Monochrome1/2, RGB, YBR_FULL, YBR_FULL_422, YBR_PARTIAL_422 photometric interpretations; lossy mode uses XYB at distance 1.0 |
+| JPEG XL                                                                                 | 1.2.840.10008.1.2.4.112 | Lossy or lossless JPEG XL                   | Supported      | This encoder produces lossy output using XYB at distance 1.0; use the JPEG XL Lossless syntax for lossless encoding |
 | **High-Throughput JPEG 2000 Transfer Syntaxes**                                         |                         |                                             |                |                                                       |
 | High-Throughput JPEG 2000 Image Compression (Lossless Only)                             | 1.2.840.10008.1.2.4.201 | HTJ2K lossless                              | Supported      |                                                       |
 | High-Throughput JPEG 2000 with RPCL Options Image Compression (Lossless Only)           | 1.2.840.10008.1.2.4.202 | HTJ2K lossless with RPCL                    | Supported      |                                                       |
 | High-Throughput JPEG 2000 Image Compression                                             | 1.2.840.10008.1.2.4.203 | HTJ2K lossy or lossless                     | Supported      |                                                       |
 | **RLE Transfer Syntax**                                                                 |                         |                                             |                |                                                       |
 | RLE Lossless                                                                            | 1.2.840.10008.1.2.5     | Run Length Encoding                         | Supported      |                                                       |
+
+### Codec-specific limits
+
+- JPEG XL encoding accepts Monochrome1/2, RGB, YBR_FULL, YBR_FULL_422, and YBR_PARTIAL_422. The subsampled YBR forms are limited to 8-bit samples; YBR_FULL also has a 16-bit conversion path. YBR input is converted to RGB before JPEG XL encoding, so lossless compression does not promise bit-for-bit retention of the original YBR samples.
+- JPEG 2000 decoding supports 16-bit monochrome and unsigned, non-subsampled, three-component 8-bit color without an embedded ICC profile. Other color layouts, including CMYK and subsampled color, are rejected. JPEG 2000 encoding supports 16-bit monochrome.
+- JPEG XL JPEG Recompression can be decoded but cannot be selected as an encoding target.

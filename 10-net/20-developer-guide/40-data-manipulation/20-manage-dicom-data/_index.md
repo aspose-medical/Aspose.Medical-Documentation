@@ -12,6 +12,7 @@ url: /net/developer-guide/data-manipulation/manage-dicom-data/
 This guide covers how to work with `DICOM` datasets using `Aspose.Medical.Dicom.Dataset` to manage `DICOM` elements efficiently.
 
 ### Key Takeaways:
+
 - **Use `AddOrUpdate()`** to add or modify individual DICOM elements.
 - **Use `Remove()`** to delete unwanted DICOM elements.
 - **Use `AddOrUpdateRange()`** for bulk additions or updates.
@@ -23,6 +24,7 @@ You can add new elements to a `DICOM` file using the `Aspose.Medical.Dicom.Datas
 
 ```csharp
 // Access the Dataset from the DICOM file
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("path/to/input.dcm");
 Aspose.Medical.Dicom.Dataset dataset = dicomFile.Dataset;
 
 // Define the DICOM tag for patient's name
@@ -33,6 +35,8 @@ string patientName = "John Doe";
 
 // Add or update the patient's name
 dataset.AddOrUpdate(patientNameTag, patientName);
+
+dicomFile.Save("path/to/output.dcm");
 ```
 
 ## Updating Existing Data in a `DICOM` File
@@ -41,13 +45,18 @@ Updating data follows the same process as adding new data. If a tag already exis
 
 ```csharp
 // Retrieve the DICOM dataset
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("path/to/input.dcm");
 Aspose.Medical.Dicom.Dataset dataset = dicomFile.Dataset;
 
 // Use the tag for Patient's Age
 Aspose.Medical.Dicom.Tags.Tag patientAgeTag = Tag.PatientAge;
 
 // Age to be set
-Aspose.Medical.Dicom.Elements.Age newAge = new() { Number = 42, Units = Age.Unit.Years };
+Aspose.Medical.Dicom.Elements.Age newAge = new()
+{
+    Number = 42,
+    Units = Aspose.Medical.Dicom.Elements.Age.Unit.Years
+};
 
 // Update the age in the dataset
 dataset.AddOrUpdate(patientAgeTag, newAge);
@@ -58,6 +67,7 @@ You can remove elements from a dataset using the `Aspose.Medical.Dicom.Dataset.R
 
 ```csharp
 // Retrieve the dataset
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("path/to/input.dcm");
 Aspose.Medical.Dicom.Dataset dataset = dicomFile.Dataset;
 
 // Define the tag for Patient's Address
@@ -71,6 +81,7 @@ dataset.Remove(patientAddressTag);
 
 ```csharp
 // Retrieve the dataset
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("path/to/input.dcm");
 Aspose.Medical.Dicom.Dataset dataset = dicomFile.Dataset;
 
 // Remove the elements from the dataset
@@ -87,14 +98,15 @@ If you need to update multiple tags simultaneously, the dataset provides overloa
 
 ```csharp
 // Retrieve the DICOM dataset
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("path/to/input.dcm");
 Aspose.Medical.Dicom.Dataset dataset = dicomFile.Dataset;
 
 // Create a list of DICOM elements
 Aspose.Medical.Dicom.Elements.IElement[] elements =
 [
-    new PersonName(Tag.PatientName, ["John Doe"]),
-    new LongString(Tag.PatientID, ["64AD6A3F"]),
-    new Date(Tag.PatientBirthDate, [new DateOnly(2002, 10, 10)])
+    new PersonName(Aspose.Medical.Dicom.Tags.Tag.PatientName, ["John Doe"]),
+    new LongString(Aspose.Medical.Dicom.Tags.Tag.PatientID, ["64AD6A3F"]),
+    new Date(Aspose.Medical.Dicom.Tags.Tag.PatientBirthDate, [new System.DateOnly(2002, 10, 10)])
 ];
 
 // Add all elements to the dataset at once
@@ -106,11 +118,14 @@ dataset.AddOrUpdateRange(elements);
 Sometimes it is necessary to remove multiple records that match a condition.
 
 ```csharp
-ushort tagGroupToRemove = 0x2;
+ushort tagGroupToRemove = 0x0011;
 
 // Retrieve the dataset
-Dataset dataset = dicomFile.Dataset;
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("path/to/input.dcm");
+Aspose.Medical.Dicom.Dataset dataset = dicomFile.Dataset;
 
-// Remove all elements where the value contains the given string
+// Remove all elements in the specified private group.
 dataset.Remove(element => element.Tag.Group == tagGroupToRemove);
 ```
+
+These operations change the dataset in memory. Call `dicomFile.Save` to persist the changes, as shown in the first example. Dataset removal applies to that dataset's direct elements; it does not recursively remove matching tags from sequence items.

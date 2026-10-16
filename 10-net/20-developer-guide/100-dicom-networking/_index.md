@@ -9,6 +9,8 @@ url: /net/developer-guide/dicom-networking/
 
 `Aspose.Medical.Dicom.Network` provides DICOM association requestors and acceptors for DIMSE operations. The client opens outbound associations and sends queued requests. The server listens for inbound associations and dispatches received DIMSE requests to registered handlers.
 
+Configuration fragments below reuse the `connection`, `association`, `clientOptions`, and `serverOptions` introduced in the preceding sections. Request examples use a configured `client`; registration fragments use the server `builder`. The C-ECHO example includes a complete client and server setup.
+
 The public API is grouped around these entry points:
 
 | API area | Public types |
@@ -31,7 +33,9 @@ Client options:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `Connection` | required | Remote endpoint and transport options used to open associations |
-| `AssociationNegotiation` | required | AE titles, presentation contexts, roles, extended negotiation, async limits, and association timers proposed by the client |
+| `Called` | required | Called AE title identifying the remote acceptor; surrounding spaces are trimmed |
+| `Calling` | required | Calling AE title identifying the client; surrounding spaces are trimmed |
+| `AssociationNegotiation` | required | Presentation contexts, roles, extended negotiation, async limits, and association timers proposed by the client |
 | `Runtime` | `Scheduler = TaskScheduler.Default`, `Pool = ArrayPool<byte>.Shared` | Scheduler and byte-pool services shared by client sessions |
 | `OperationResponseTimeout` | 1 minute | Time to wait for the next response to a DIMSE request sent by this endpoint |
 | `MaxRequestsPerAssociation` | unlimited | Maximum queued requests sent on one association; `<= 0` is normalized to unlimited |
@@ -42,7 +46,7 @@ Server options:
 | Setting | Default | Meaning |
 | --- | --- | --- |
 | `Connection` | required | Listen endpoint and transport options used by accepted connections |
-| `AssociationNegotiation` | required | Server-side AE titles, supported presentation contexts, roles, extended negotiation, async limits, and association timers |
+| `AssociationNegotiation` | required | Supported presentation contexts, roles, extended negotiation, async limits, and association timers |
 | `Runtime` | `Scheduler = TaskScheduler.Default`, `Pool = ArrayPool<byte>.Shared` | Scheduler and byte-pool services shared by accepted sessions |
 | `OperationResponseTimeout` | 1 minute | Time to wait for the next response to a DIMSE request sent by this endpoint, including sub-operations |
 | `NoDelay` | `true` | Disables Nagle's algorithm on accepted TCP sockets |
@@ -123,8 +127,6 @@ Association negotiation settings:
 
 | Setting | Default | Meaning |
 | --- | --- | --- |
-| `Called` | required | Called AE title; spaces are trimmed |
-| `Calling` | required | Calling AE title; spaces are trimmed |
 | `MaxPduLength` | `262144` | Maximum PDU body length advertised as Maximum Length Received |
 | `Timeouts` | `new()` | Association open, release, and close timer budgets |
 | `FallbackEncoding` | ASCII | Text encoding used when a DIMSE dataset has no specific character set |
@@ -294,10 +296,10 @@ DicomNetworkConnectionOptions connection = new()
 {
     TargetHost = new IPEndPoint(IPAddress.Parse("192.0.2.10"), 104),
     NoDelay = true,
-    ConnectTimeout = TimeSpan.FromSeconds(10),
-    SendTimeout = TimeSpan.FromSeconds(15),
-    ReceiveTimeout = TimeSpan.FromSeconds(15),
-    CloseTimeout = TimeSpan.FromSeconds(10),
+    ConnectTimeout = System.TimeSpan.FromSeconds(10),
+    SendTimeout = System.TimeSpan.FromSeconds(15),
+    ReceiveTimeout = System.TimeSpan.FromSeconds(15),
+    CloseTimeout = System.TimeSpan.FromSeconds(10),
     InboundChannelOptions = DataTransferChannelOptions.Default,
     OutboundChannelOptions = DataTransferChannelOptions.Default
 };
@@ -315,7 +317,7 @@ DicomNetworkConnectionOptions tlsClientConnection = connection with
     TlsAuthenticator = new TlsInitiatorAuthenticator
     {
         TargetHost = "pacs.example.test",
-        Timeout = TimeSpan.FromSeconds(30)
+        Timeout = System.TimeSpan.FromSeconds(30)
     }
 };
 ```
@@ -336,14 +338,14 @@ DicomNetworkConnectionOptions tlsServerConnection = connection with
         TargetHost = "pacs.example.test",
         ServerCertificate = serverCertificate,
         ClientCertificateRequired = false,
-        Timeout = TimeSpan.FromSeconds(30)
+        Timeout = System.TimeSpan.FromSeconds(30)
     }
 };
 ```
 
 ## Configure Association Negotiation
 
-`AssociationNegotiationOptions` describes AE titles, presentation contexts, extended negotiation, async operation limits, fallback text encoding, and association lifecycle timeouts.
+`AssociationNegotiationOptions` describes presentation contexts, extended negotiation, async operation limits, fallback text encoding, and association lifecycle timeouts. Configure `Called` and `Calling` on `DicomNetworkClientOptions`. A server checks incoming AE titles through an `AssociationRequested` policy when that restriction is required.
 
 ```csharp
 using System.Collections.Immutable;
@@ -352,19 +354,15 @@ using Aspose.Medical.Dicom;
 using Aspose.Medical.Dicom.Network.Messages;
 using Aspose.Medical.Dicom.Network.Negotiation;
 
-AssociationNegotiationOptions association = new AssociationNegotiationOptions
-{
-    Called = "SERVER_AE",
-    Calling = "CLIENT_AE"
-}
+AssociationNegotiationOptions association = new AssociationNegotiationOptions()
 .WithMaxPduLength(262_144)
 .WithFallbackEncoding(Encoding.ASCII)
 .WithAsyncOperationWindow(new AsyncOperationsWindow(maxOperationsInvoked: 4, maxOperationsPerformed: 4))
 .WithTimeouts(new AssociationTimeoutOptions
 {
-    OpenTimeout = TimeSpan.FromSeconds(5),
-    ReleaseTimeout = TimeSpan.FromSeconds(10),
-    CloseTimeout = TimeSpan.FromSeconds(10)
+    OpenTimeout = System.TimeSpan.FromSeconds(5),
+    ReleaseTimeout = System.TimeSpan.FromSeconds(10),
+    CloseTimeout = System.TimeSpan.FromSeconds(10)
 })
 .WithPresentationContexts(new[]
 {
@@ -399,10 +397,12 @@ using Aspose.Medical.Dicom.Network.Server;
 
 DicomNetworkClientOptions clientOptions = new()
 {
+    Called = "SERVER_AE",
+    Calling = "CLIENT_AE",
     Connection = connection,
     AssociationNegotiation = association,
     Runtime = new DicomNetworkRuntimeOptions(),
-    OperationResponseTimeout = TimeSpan.FromSeconds(30),
+    OperationResponseTimeout = System.TimeSpan.FromSeconds(30),
     MaxRequestsPerAssociation = 20,
     UserIdentity = new UserIdentityNegotiationDefinition
     {
@@ -418,7 +418,7 @@ DicomNetworkServerOptions serverOptions = new()
     Connection = connection,
     AssociationNegotiation = association,
     Runtime = new DicomNetworkRuntimeOptions(),
-    OperationResponseTimeout = TimeSpan.FromSeconds(30),
+    OperationResponseTimeout = System.TimeSpan.FromSeconds(30),
     Backlog = 512,
     NoDelay = true,
     UserIdentityResponse = "accepted"
@@ -436,7 +436,7 @@ using Aspose.Medical.Dicom.Network;
 using Aspose.Medical.Dicom.Network.Protocol;
 using Aspose.Medical.Dicom.Network.Server;
 
-HashSet<string> allowedCallingAes = new(StringComparer.Ordinal)
+System.Collections.Generic.HashSet<string> allowedCallingAes = new(System.StringComparer.Ordinal)
 {
     "CLIENT_AE",
     "ROUTER_AE"
@@ -449,18 +449,18 @@ DicomNetworkServer server = DicomNetworkServer
 
 sealed class CallingAePolicy : IRequestBehavior<AssociationRequested, AssociationRequestedResult>
 {
-    public CallingAePolicy(IReadOnlySet<string> allowedCallingAes)
+    public CallingAePolicy(System.Collections.Generic.IReadOnlySet<string> allowedCallingAes)
         => _allowedCallingAes = allowedCallingAes;
 
-    public ValueTask<AssociationRequestedResult> Handle(
+    public System.Threading.Tasks.ValueTask<AssociationRequestedResult> Handle(
         AssociationRequested request,
-        SignalContinuation<ValueTask<AssociationRequestedResult>> next,
-        CancellationToken cancellationToken)
+        SignalContinuation<System.Threading.Tasks.ValueTask<AssociationRequestedResult>> next,
+        System.Threading.CancellationToken cancellationToken)
     {
         string calling = request.Request.Calling.Trim(' ');
         if (!_allowedCallingAes.Contains(calling))
         {
-            return ValueTask.FromResult<AssociationRequestedResult>(new AssociationRejectedResult
+            return System.Threading.Tasks.ValueTask.FromResult<AssociationRequestedResult>(new AssociationRejectedResult
             {
                 Result = AssociationRejectResult.Permanent,
                 Source = AssociationRejectSource.ServiceUser,
@@ -471,7 +471,7 @@ sealed class CallingAePolicy : IRequestBehavior<AssociationRequested, Associatio
         return next(cancellationToken);
     }
 
-    private readonly IReadOnlySet<string> _allowedCallingAes;
+    private readonly System.Collections.Generic.IReadOnlySet<string> _allowedCallingAes;
 }
 ```
 
@@ -487,6 +487,7 @@ Server request handlers receive DIMSE requests and return DIMSE responses. Clien
 | `DicomNetworkClientBuilder` | `Build()` | Creates a client with the configured processing graph |
 | `DicomNetworkClient` | `QueueRequest(request)` | Adds one DIMSE request to the pending send queue |
 | `DicomNetworkClient` | `QueueRequests(requests)` | Adds multiple DIMSE requests to the pending send queue |
+| `DicomNetworkClient` | `QueueCancellation(request)` | Requests C-CANCEL for an active C-FIND, C-GET, or C-MOVE on the current association |
 | `DicomNetworkClient` | `SendAsync(cancellationToken)` | Starts or joins the active send operation |
 | `DicomNetworkClient` | `StopAsync()` | Stops accepting more work and waits for the active send operation to finish |
 | `DicomNetworkServer` | `CreateBuilder(options)` | Creates a server builder |
@@ -508,15 +509,9 @@ using Aspose.Medical.Dicom.Network.Server;
 using Aspose.Medical.Dicom.Network.Server.Handlers;
 using Aspose.Medical.Dicom.Tags;
 
-const ushort Success = 0x0000;
-
 IPEndPoint endpoint = new(IPAddress.Loopback, 104);
 
-AssociationNegotiationOptions association = new AssociationNegotiationOptions
-{
-    Called = "SERVER_AE",
-    Calling = "CLIENT_AE"
-}.WithPresentationContext(new PresentationContext
+AssociationNegotiationOptions association = new AssociationNegotiationOptions().WithPresentationContext(new PresentationContext
 {
     AbstractSyntax = Uid.Verification,
     Role = null,
@@ -535,20 +530,21 @@ DicomNetworkServer server = DicomNetworkServer
 DicomNetworkClient client = DicomNetworkClient
     .CreateBuilder(new DicomNetworkClientOptions
     {
+        Called = "SERVER_AE",
+        Calling = "CLIENT_AE",
         Connection = new DicomNetworkConnectionOptions { TargetHost = endpoint },
         AssociationNegotiation = association
     })
     .AddSingletonCEchoHandler(new EchoObserver())
     .Build();
 
-await server.StartAsync(CancellationToken.None);
+await server.StartAsync(System.Threading.CancellationToken.None);
 
 try
 {
     client.QueueRequest(new CEchoRequest());
 
-    Task sending = await client.SendAsync(CancellationToken.None);
-    await sending;
+    await client.SendAsync(System.Threading.CancellationToken.None);
 }
 finally
 {
@@ -558,8 +554,8 @@ finally
 
 sealed class EchoHandler : ICEchoRequestHandler
 {
-    public ValueTask<CEchoResponse> Handle(CEchoRequest request, CancellationToken cancellationToken)
-        => ValueTask.FromResult(WithStatus(new CEchoResponse(), Success));
+    public System.Threading.Tasks.ValueTask<CEchoResponse> Handle(CEchoRequest request, System.Threading.CancellationToken cancellationToken)
+        => System.Threading.Tasks.ValueTask.FromResult(WithStatus(new CEchoResponse(), 0x0000));
 
     private static CEchoResponse WithStatus(CEchoResponse response, ushort status)
     {
@@ -570,15 +566,15 @@ sealed class EchoHandler : ICEchoRequestHandler
 
 sealed class EchoObserver : ICEchoExchangeHandler
 {
-    public ValueTask Handle(UnaryExchangeNotification<CEchoRequest, CEchoResponse> exchange, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask Handle(UnaryExchangeNotification<CEchoRequest, CEchoResponse> exchange, System.Threading.CancellationToken cancellationToken)
     {
-        Console.WriteLine($"C-ECHO status: 0x{exchange.Response.Status:X4}");
-        return ValueTask.CompletedTask;
+        System.Console.WriteLine($"C-ECHO status: 0x{exchange.Response.Status:X4}");
+        return System.Threading.Tasks.ValueTask.CompletedTask;
     }
 }
 ```
 
-`SendAsync` returns a `ValueTask<Task>`. Await the outer task to start or join the send operation, then await the returned `Task` to observe completion.
+`SendAsync` returns a `Task` for the send operation; await it once to observe completion. Calling it while a send is active returns that active task. `StopAsync` stops the client; use a new client for subsequent work. Serialize server `StartAsync` and `StopAsync` calls; overlapping lifecycle calls are not supported.
 
 ## Send C-STORE
 
@@ -601,8 +597,7 @@ CStoreRequest store = new(file.Dataset, file.MetaInfo.TransferSyntax)
 
 client.QueueRequest(store);
 
-Task sending = await client.SendAsync(CancellationToken.None);
-await sending;
+await client.SendAsync(System.Threading.CancellationToken.None);
 ```
 
 Handle inbound C-STORE on the server:
@@ -615,8 +610,9 @@ using Aspose.Medical.Dicom.Tags;
 
 sealed class StoreHandler : ICStoreRequestHandler
 {
-    public async ValueTask<CStoreResponse> Handle(CStoreRequest request, CancellationToken cancellationToken)
+    public async System.Threading.Tasks.ValueTask<CStoreResponse> Handle(CStoreRequest request, System.Threading.CancellationToken cancellationToken)
     {
+        System.IO.Directory.CreateDirectory("incoming");
         DicomFile file = new(request.Dataset);
         await file.SaveAsync(GetPath(request), cancellationToken: cancellationToken);
 
@@ -626,7 +622,7 @@ sealed class StoreHandler : ICStoreRequestHandler
     }
 
     private static string GetPath(CStoreRequest request)
-        => Path.Combine("incoming", request.AffectedSopInstanceUid.Code + ".dcm");
+        => System.IO.Path.Combine("incoming", request.AffectedSopInstanceUid.Code + ".dcm");
 }
 ```
 
@@ -659,20 +655,22 @@ using Aspose.Medical.Dicom.Tags;
 
 sealed class FindObserver : ICFindExchangeHandler
 {
-    public ValueTask Handle(StreamExchangeNotification<CFindRequest, CFindResponse> exchange, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask Handle(StreamExchangeNotification<CFindRequest, CFindResponse> exchange, System.Threading.CancellationToken cancellationToken)
     {
         if (exchange.Response.Identifier is not null)
-            Console.WriteLine(exchange.Response.Identifier.GetSingleValueOrDefault(Tag.StudyInstanceUID, string.Empty));
+            System.Console.WriteLine(exchange.Response.Identifier.GetSingleValueOrDefault(Tag.StudyInstanceUID, string.Empty));
 
         if (exchange.Response.IsTerminal)
-            Console.WriteLine($"Final C-FIND status: 0x{exchange.Response.Status:X4}");
+            System.Console.WriteLine($"Final C-FIND status: 0x{exchange.Response.Status:X4}");
 
-        return ValueTask.CompletedTask;
+        return System.Threading.Tasks.ValueTask.CompletedTask;
     }
 }
 ```
 
 Handle inbound C-FIND on the server:
+
+The sample backend below returns a fixed study. Replace `FindStudies` with query matching and response attribute selection for the supported information model.
 
 ```csharp
 using System.Runtime.CompilerServices;
@@ -683,9 +681,9 @@ using Aspose.Medical.Dicom.Tags;
 
 sealed class StudyFindHandler : ICFindRequestHandler
 {
-    public async IAsyncEnumerable<CFindResponse> Handle(
+    public async System.Collections.Generic.IAsyncEnumerable<CFindResponse> Handle(
         CFindRequest request,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] System.Threading.CancellationToken cancellationToken)
     {
         foreach (Dataset match in FindStudies(request.Identifier))
         {
@@ -694,10 +692,10 @@ sealed class StudyFindHandler : ICFindRequestHandler
         }
 
         yield return WithStatus(new CFindResponse(null), 0x0000);
-        await Task.CompletedTask;
+        await System.Threading.Tasks.Task.CompletedTask;
     }
 
-    private static IEnumerable<Dataset> FindStudies(Dataset identifier)
+    private static System.Collections.Generic.IEnumerable<Dataset> FindStudies(Dataset identifier)
     {
         Dataset match = new();
         match.AddOrUpdate(Tag.PatientName, "DOE^JANE");
@@ -713,6 +711,12 @@ sealed class StudyFindHandler : ICFindRequestHandler
 }
 ```
 
+### Cancel an Active Query or Retrieval
+
+Use `client.QueueCancellation(request)` with the same C-FIND, C-GET, or C-MOVE request object that is active on the current association. For example, an exchange observer can request cancellation after receiving a pending response. The client must have an active association; calling it before sending begins or after the association ends throws `DicomNetworkException`. A request that does not support C-CANCEL causes `ArgumentException`.
+
+C-CANCEL asks the peer to stop that operation; it has no separate DIMSE response. Continue observing the original request until its terminal response. Cancelling the token passed to `SendAsync` cancels the send operation and is a different lifetime control.
+
 ## Retrieve with C-GET and C-MOVE
 
 `CGetRequest` and `CMoveRequest` are also stream requests. Their responses expose `Remaining`, `Completed`, `Warnings`, and `Failures` counters.
@@ -721,16 +725,20 @@ sealed class StudyFindHandler : ICFindRequestHandler
 using Aspose.Medical.Dicom.Network.Messages;
 
 CGetRequest get = CGetRequest.CreateForStudy("1.2.840.113619.2.55.3.604688433.123");
-CMoveRequest move = CMoveRequest.CreateForStudy("DEST_AE", Uid.Parse("1.2.840.113619.2.55.3.604688433.123"));
+CMoveRequest move = CMoveRequest.CreateForStudy("DEST_AE", Aspose.Medical.Dicom.Uid.Parse("1.2.840.113619.2.55.3.604688433.123"));
 
 client.QueueRequests(new IDicomRequest[] { get, move });
 ```
+
+C-GET receives C-STORE sub-operations on the current association. C-MOVE requires the remote SCP to open a separate association to the destination AE; that AE must resolve to a reachable C-STORE listener in the SCP's configuration. Queueing either request does not implement the server's query or retrieval backend.
 
 ### Sub-Operations on the Active Association
 
 A handler receives an `IDicomRequestContext` through the request object. When `request.Context.CanInvokeOperations` is `true`, the handler is running inside an active association and can send a unary DIMSE request back over that same association with `InvokeAsync`.
 
 Use this for same-association sub-operations, such as a C-GET SCP sending C-STORE requests to the C-GET SCU. Register handlers for inbound sub-operations on the endpoint that can receive them. For example, a C-GET client needs a C-STORE request handler on its client builder if the server will send C-STORE sub-operations during the C-GET exchange.
+
+Also negotiate the storage SOP Classes with the client in the `Provider` role and the server in the `User` role. Add a presentation context for every storage SOP Class and transfer syntax that the retrieval can return. A handler registration alone does not negotiate that role or add those contexts.
 
 ```csharp
 using Aspose.Medical.Communication.Messages;
@@ -741,22 +749,25 @@ using Aspose.Medical.Dicom.Tags;
 
 DicomNetworkClient client = DicomNetworkClient
     .CreateBuilder(clientOptions)
-    .AddRequestHandler<CStoreRequest, CStoreResponse>(new IncomingStoreHandler())
+    .AddSingletonRequestHandler<CStoreRequest, CStoreResponse>(new IncomingStoreHandler())
     .Build();
 
 sealed class IncomingStoreHandler : IRequestHandler<CStoreRequest, CStoreResponse>
 {
-    public ValueTask<CStoreResponse> Handle(CStoreRequest request, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask<CStoreResponse> Handle(CStoreRequest request, System.Threading.CancellationToken cancellationToken)
     {
         Save(request.Dataset);
 
         CStoreResponse response = new();
         response.Command.AddOrUpdate(Tag.Status, 0x0000);
-        return ValueTask.FromResult(response);
+        return System.Threading.Tasks.ValueTask.FromResult(response);
     }
 
     private static void Save(Dataset instance)
     {
+        System.IO.Directory.CreateDirectory("incoming");
+        string uid = instance.GetSingleValue<Uid>(Tag.SOPInstanceUID).Code;
+        new DicomFile(instance).Save(System.IO.Path.Combine("incoming", uid + ".dcm"));
     }
 }
 ```
@@ -768,28 +779,34 @@ using Aspose.Medical.Dicom.Network.Messages;
 using Aspose.Medical.Dicom.Network.Server.Handlers;
 using Aspose.Medical.Dicom.Tags;
 
-sealed class GetHandler : ICGetRequestHandler
+// Construct this handler with the files selected by the application's query backend.
+sealed class GetHandler(System.Collections.Generic.IReadOnlyList<DicomFile> matches) : ICGetRequestHandler
 {
-    public async IAsyncEnumerable<CGetResponse> Handle(CGetRequest request, CancellationToken cancellationToken)
+    public async System.Collections.Generic.IAsyncEnumerable<CGetResponse> Handle(CGetRequest request, [System.Runtime.CompilerServices.EnumeratorCancellation] System.Threading.CancellationToken cancellationToken)
     {
         if (!request.Context.CanInvokeOperations)
             throw new DicomNetworkException("C-GET requires an active association for C-STORE sub-operations.");
 
-        foreach (Dataset instance in ResolveInstances(request.Dataset))
+        int completed = 0;
+        int remaining = matches.Count;
+        foreach (DicomFile instance in matches)
         {
-            CStoreRequest store = new(instance, TransferSyntax.ExplicitVrLittleEndian);
+            cancellationToken.ThrowIfCancellationRequested();
+            CStoreRequest store = new(instance.Dataset, instance.MetaInfo.TransferSyntax);
             CStoreResponse storeResponse = await request.Context.InvokeAsync(store, cancellationToken);
+            if (storeResponse.Status != 0x0000)
+                throw new DicomNetworkException($"C-STORE did not succeed: 0x{storeResponse.Status:X4}.");
 
             CGetResponse pending = WithStatus(new CGetResponse(), 0xFF00);
-            pending.Completed = storeResponse.Status == 0x0000 ? 1 : 0;
-            pending.Failures = storeResponse.Status == 0x0000 ? 0 : 1;
+            pending.Completed = ++completed;
+            pending.Remaining = --remaining;
             yield return pending;
         }
 
-        yield return WithStatus(new CGetResponse(), 0x0000);
+        CGetResponse final = WithStatus(new CGetResponse(), 0x0000);
+        final.Completed = completed;
+        yield return final;
     }
-
-    private static IEnumerable<Dataset> ResolveInstances(Dataset keys) => Array.Empty<Dataset>();
 
     private static CGetResponse WithStatus(CGetResponse response, ushort status)
     {
@@ -798,6 +815,8 @@ sealed class GetHandler : ICGetRequestHandler
     }
 }
 ```
+
+This C-GET handler illustrates successful sub-operations and cumulative progress. It stops on a non-success C-STORE result; a retrieval service also needs its own warning, failure, and cancellation policy. The selected files must match the request identifier.
 
 `Context.InvokeAsync` waits for the terminal response to the invoked request. That wait is controlled by the endpoint's `OperationResponseTimeout`. If `CanInvokeOperations` is `false`, the request is not attached to an active association and cannot invoke sub-operations.
 
@@ -839,7 +858,7 @@ using Aspose.Medical.Dicom.Tags;
 
 sealed class FilmSessionGetHandler : INGetRequestHandler
 {
-    public ValueTask<NGetResponse> Handle(NGetRequest request, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask<NGetResponse> Handle(NGetRequest request, System.Threading.CancellationToken cancellationToken)
     {
         Dataset attributes = new();
         attributes.AddOrUpdate(Tag.NumberOfCopies, "1");
@@ -847,7 +866,7 @@ sealed class FilmSessionGetHandler : INGetRequestHandler
 
         NGetResponse response = new(attributes);
         response.Command.AddOrUpdate(Tag.Status, 0x0000);
-        return ValueTask.FromResult(response);
+        return System.Threading.Tasks.ValueTask.FromResult(response);
     }
 }
 ```
@@ -879,13 +898,18 @@ Builder registration groups:
 | --- | --- | --- |
 | Operation-specific shared handler | `AddSingletonCEchoHandler`, `AddSingletonCStoreHandler`, `AddSingletonCFindHandler`, `AddSingletonCGetHandler`, `AddSingletonCMoveHandler`, `AddSingletonCCancelHandler`, `AddSingletonN*Handler` | same names, but handler type is the client exchange handler |
 | Operation-specific handler factory | `AddCEchoHandlerFactory`, `AddCStoreHandlerFactory`, `AddCFindHandlerFactory`, `AddCGetHandlerFactory`, `AddCMoveHandlerFactory`, `AddCCancelHandlerFactory`, and N-service factory shortcuts where available | same names, but factory type is the client exchange handler factory |
-| Generic unary request handler | `AddRequestHandler<TRequest, TResponse>(IRequestHandler<TRequest, TResponse>)` and `AddRequestHandlerFactory<TRequest, TResponse>(IRequestHandlerFactory<TRequest, TResponse>)` | `AddRequestHandler<TRequest, TResponse>(IRequestHandler<TRequest, TResponse>)` |
-| Generic stream request handler | `AddRequestHandler<TRequest, TResponse>(IStreamRequestHandler<TRequest, TResponse>)` and factory overload | `AddStreamRequestHandler<TRequest, TResponse>` and factory overload |
+| Exchange delegate | Use a request handler to produce responses | `AddCEchoHandler`, `AddCStoreHandler`, `AddCFindHandler`, `AddCGetHandler`, `AddCMoveHandler`, `AddCCancelHandler`, and `AddN*Handler` accept `DicomExchangeHandler<TRequest, TResponse>` |
+| Generic unary request handler | `AddSingletonRequestHandler<TRequest, TResponse>(IRequestHandler<TRequest, TResponse>)` and `AddRequestHandlerFactory<TRequest, TResponse>(IRequestHandlerFactory<TRequest, TResponse>)` | `AddSingletonRequestHandler<TRequest, TResponse>(IRequestHandler<TRequest, TResponse>)` |
+| Generic stream request handler | `AddSingletonStreamRequestHandler<TRequest, TResponse>` and `AddStreamRequestHandlerFactory<TRequest, TResponse>` | `AddSingletonStreamRequestHandler<TRequest, TResponse>` and `AddStreamRequestHandlerFactory<TRequest, TResponse>` |
 | Unary request behavior | `Use<TRequest, TResponse>(IRequestBehavior<TRequest, TResponse>)`, factory overload, or `Use(IOpenRequestBehaviorFactory)` | same |
 | Stream request behavior | `Use<TRequest, TResponse>(IStreamRequestBehavior<TRequest, TResponse>)`, factory overload, or `Use(IOpenStreamRequestBehaviorFactory)` | same |
-| Notification handler | `AddNotificationHandler<TNotification>`, factory overload, or `AddOpenNotificationHandlerFactory` | same |
+| Notification handler | `AddSingletonNotificationHandler<TNotification>`, `AddNotificationHandlerFactory<TNotification>`, or `AddOpenNotificationHandlerFactory` | same |
 
 ***Instance registrations reuse the same object for every matching dispatch. Use them for stateless, immutable, or explicitly thread-safe handlers and behaviors.***
+
+Client exchange delegates receive the originating request, the response, and a cancellation token, and return `ValueTask`. They observe each response for stream operations. A registered delegate is shared and may be invoked concurrently, so captured state must also be thread-safe.
+
+Configure exactly one terminal handler for a request route. Shared-handler and factory registrations are alternatives; registering both for that route does not replace the first registration. Notification routes can have multiple observers.
 
 Factory registrations call `Create()` for each route execution. Use factories for request-local state, per-execution scopes, or non-thread-safe collaborators. Use generic factory overloads when a shortcut does not match the route you need. The framework creates the instance; it does not make a shared handler thread-safe.
 
@@ -898,44 +922,41 @@ using Aspose.Medical.Dicom.Network.Server.Handlers;
 
 DicomNetworkServerBuilder builder = DicomNetworkServer.CreateBuilder(serverOptions);
 
-builder.AddSingletonCEchoHandler(new StatelessEchoHandler());
-builder.AddCEchoHandlerFactory(new EchoHandlerFactory());
+// Reuse the EchoHandler defined in the C-ECHO example.
+builder.AddSingletonCEchoHandler(new EchoHandler());
+// Alternatively, create a new instance per execution:
+// builder.AddCEchoHandlerFactory(new EchoHandlerFactory());
 
 builder.Use<CEchoRequest, CEchoResponse>(new LoggingBehavior());
-builder.Use<CEchoRequest, CEchoResponse>(new LoggingBehaviorFactory());
+// Alternatively:
+// builder.Use<CEchoRequest, CEchoResponse>(new LoggingBehaviorFactory());
 
 sealed class EchoHandlerFactory : ICEchoRequestHandlerFactory
 {
-    public ISignalHandler<CEchoRequest, ValueTask<CEchoResponse>> Create()
-        => new StatefulEchoHandler();
+    public ISignalHandler<CEchoRequest, System.Threading.Tasks.ValueTask<CEchoResponse>> Create()
+        => new EchoHandler();
 }
 
 sealed class LoggingBehavior : IRequestBehavior<CEchoRequest, CEchoResponse>
 {
-    public async ValueTask<CEchoResponse> Handle(
+    public async System.Threading.Tasks.ValueTask<CEchoResponse> Handle(
         CEchoRequest request,
-        SignalContinuation<ValueTask<CEchoResponse>> next,
-        CancellationToken cancellationToken)
+        SignalContinuation<System.Threading.Tasks.ValueTask<CEchoResponse>> next,
+        System.Threading.CancellationToken cancellationToken)
     {
-        Console.WriteLine($"C-ECHO message id {request.MessageId}");
+        System.Console.WriteLine($"C-ECHO message id {request.MessageId}");
         return await next(cancellationToken);
     }
 }
 
 sealed class LoggingBehaviorFactory : IRequestBehaviorFactory<CEchoRequest, CEchoResponse>
 {
-    public ISignalBehavior<CEchoRequest, ValueTask<CEchoResponse>> Create()
+    public ISignalBehavior<CEchoRequest, System.Threading.Tasks.ValueTask<CEchoResponse>> Create()
         => new LoggingBehavior();
 }
 ```
 
-Open factories apply the same pattern to every compatible request, stream request, or notification route:
-
-```csharp
-builder.Use(new AuditAllUnaryRequestsFactory());
-builder.Use(new AuditAllStreamRequestsFactory());
-builder.AddOpenNotificationHandlerFactory(new AuditAllNotificationsFactory());
-```
+Open factories apply the same pattern to every compatible request, stream request, or notification route. Implement `IOpenRequestBehaviorFactory` or `IOpenStreamRequestBehaviorFactory` to supply generic behaviors, then pass that factory to `builder.Use`. For notifications, register the concrete factory shown below with `builder.AddOpenNotificationHandlerFactory(new AuditAllNotificationsFactory())`.
 
 Minimal open notification factory:
 
@@ -953,10 +974,10 @@ sealed class AuditAllNotificationsFactory : IOpenNotificationHandlerFactory
 sealed class AuditNotificationHandler<TNotification> : INotificationHandler<TNotification>
     where TNotification : INotification
 {
-    public ValueTask Handle(TNotification notification, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask Handle(TNotification notification, System.Threading.CancellationToken cancellationToken)
     {
-        Console.WriteLine($"Notification: {typeof(TNotification).Name}");
-        return ValueTask.CompletedTask;
+        System.Console.WriteLine($"Notification: {typeof(TNotification).Name}");
+        return System.Threading.Tasks.ValueTask.CompletedTask;
     }
 }
 ```
@@ -988,9 +1009,9 @@ AssociationAudit audit = new();
 
 DicomNetworkServer server = DicomNetworkServer
     .CreateBuilder(serverOptions)
-    .AddNotificationHandler<AssociationAcceptedNotification>(audit)
-    .AddNotificationHandler<AssociationRejectedNotification>(audit)
-    .AddNotificationHandler<AssociationAbortReceivedNotification>(audit)
+    .AddSingletonNotificationHandler<AssociationAcceptedNotification>(audit)
+    .AddSingletonNotificationHandler<AssociationRejectedNotification>(audit)
+    .AddSingletonNotificationHandler<AssociationAbortReceivedNotification>(audit)
     .Build();
 
 sealed class AssociationAudit :
@@ -998,22 +1019,22 @@ sealed class AssociationAudit :
     INotificationHandler<AssociationRejectedNotification>,
     INotificationHandler<AssociationAbortReceivedNotification>
 {
-    public ValueTask Handle(AssociationAcceptedNotification notification, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask Handle(AssociationAcceptedNotification notification, System.Threading.CancellationToken cancellationToken)
     {
-        Console.WriteLine($"Accepted with {notification.NegotiatedAssociation.PresentationContexts.Count} contexts");
-        return ValueTask.CompletedTask;
+        System.Console.WriteLine($"Accepted with {notification.NegotiatedAssociation.PresentationContexts.Count} contexts");
+        return System.Threading.Tasks.ValueTask.CompletedTask;
     }
 
-    public ValueTask Handle(AssociationRejectedNotification notification, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask Handle(AssociationRejectedNotification notification, System.Threading.CancellationToken cancellationToken)
     {
-        Console.WriteLine($"Rejected: {notification.Result}/{notification.Source}/{notification.Reason}");
-        return ValueTask.CompletedTask;
+        System.Console.WriteLine($"Rejected: {notification.Result}/{notification.Source}/{notification.Reason}");
+        return System.Threading.Tasks.ValueTask.CompletedTask;
     }
 
-    public ValueTask Handle(AssociationAbortReceivedNotification notification, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask Handle(AssociationAbortReceivedNotification notification, System.Threading.CancellationToken cancellationToken)
     {
-        Console.WriteLine($"Abort received: {notification.Source}/{notification.Reason}");
-        return ValueTask.CompletedTask;
+        System.Console.WriteLine($"Abort received: {notification.Source}/{notification.Reason}");
+        return System.Threading.Tasks.ValueTask.CompletedTask;
     }
 }
 ```
@@ -1032,28 +1053,26 @@ using Aspose.Medical.Dicom.Network.Negotiation;
 DicomNetworkConnectionOptions connection = new()
 {
     TargetHost = endpoint,
-    ConnectTimeout = TimeSpan.FromSeconds(10),
-    SendTimeout = TimeSpan.FromSeconds(15),
-    ReceiveTimeout = TimeSpan.FromSeconds(15),
-    CloseTimeout = TimeSpan.FromSeconds(10)
+    ConnectTimeout = System.TimeSpan.FromSeconds(10),
+    SendTimeout = System.TimeSpan.FromSeconds(15),
+    ReceiveTimeout = System.TimeSpan.FromSeconds(15),
+    CloseTimeout = System.TimeSpan.FromSeconds(10)
 };
 
-AssociationNegotiationOptions association = new AssociationNegotiationOptions
+AssociationNegotiationOptions association = new AssociationNegotiationOptions().WithTimeouts(new AssociationTimeoutOptions
 {
-    Called = "SERVER_AE",
-    Calling = "CLIENT_AE"
-}.WithTimeouts(new AssociationTimeoutOptions
-{
-    OpenTimeout = TimeSpan.FromSeconds(5),
-    ReleaseTimeout = TimeSpan.FromSeconds(10),
-    CloseTimeout = TimeSpan.FromSeconds(10)
+    OpenTimeout = System.TimeSpan.FromSeconds(5),
+    ReleaseTimeout = System.TimeSpan.FromSeconds(10),
+    CloseTimeout = System.TimeSpan.FromSeconds(10)
 });
 
 DicomNetworkClientOptions options = new()
 {
+    Called = "SERVER_AE",
+    Calling = "CLIENT_AE",
     Connection = connection,
     AssociationNegotiation = association,
-    OperationResponseTimeout = TimeSpan.FromSeconds(30),
+    OperationResponseTimeout = System.TimeSpan.FromSeconds(30),
     MaxRequestsPerAssociation = 25
 };
 ```
@@ -1082,7 +1101,7 @@ Use `Timeout.InfiniteTimeSpan` only when another application-level cancellation 
 
 ## Handle Errors
 
-Networking failures derive from `DicomNetworkException`. Catch specific exceptions when the recovery path depends on the protocol outcome.
+Protocol-specific failures derive from `DicomNetworkException`. Transport, TLS, timeout, and cancellation failures can also use standard .NET exception types. Catch specific exceptions when the recovery path depends on the protocol outcome.
 
 | Exception | Use |
 | --- | --- |
@@ -1099,24 +1118,23 @@ using Aspose.Medical.Dicom.Network.Errors;
 
 try
 {
-    Task sending = await client.SendAsync(CancellationToken.None);
-    await sending;
+    await client.SendAsync(System.Threading.CancellationToken.None);
 }
 catch (AssociationRejectedException ex)
 {
-    Console.WriteLine($"Association rejected: {ex.Result}/{ex.IssuedRejection}/{ex.Reason}");
+    System.Console.WriteLine($"Association rejected: {ex.Result}/{ex.IssuedRejection}/{ex.Reason}");
 }
 catch (AssociationAbortException ex)
 {
-    Console.WriteLine($"Association aborted: {ex.AbortSource}/{ex.Reason}");
+    System.Console.WriteLine($"Association aborted: {ex.AbortSource}/{ex.Reason}");
 }
-catch (TimeoutException ex)
+catch (System.TimeoutException ex)
 {
-    Console.WriteLine(ex.Message);
+    System.Console.WriteLine(ex.Message);
 }
 catch (DicomNetworkException ex)
 {
-    Console.WriteLine(ex.Message);
+    System.Console.WriteLine(ex.Message);
 }
 ```
 
@@ -1183,14 +1201,14 @@ using Aspose.Medical.Dicom.Network;
 
 sealed class AcceptedAssociationLog : INotificationHandler<AssociationAcceptedNotification>
 {
-    public ValueTask Handle(AssociationAcceptedNotification notification, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask Handle(AssociationAcceptedNotification notification, System.Threading.CancellationToken cancellationToken)
     {
         foreach (var context in notification.NegotiatedAssociation.PresentationContexts.Values)
-            Console.WriteLine($"{context.Id}: {context.AbstractSyntax} via {context.TransferSyntax}, local role {context.LocalRole}");
+            System.Console.WriteLine($"{context.Id}: {context.AbstractSyntax} via {context.TransferSyntax}, local role {context.LocalRole}");
 
-        Console.WriteLine($"Max PDU: {notification.NegotiatedAssociation.MaxPduLength}");
-        Console.WriteLine($"Async window: {notification.NegotiatedAssociation.OperationsWindow}");
-        return ValueTask.CompletedTask;
+        System.Console.WriteLine($"Max PDU: {notification.NegotiatedAssociation.MaxPduLength}");
+        System.Console.WriteLine($"Async window: {notification.NegotiatedAssociation.OperationsWindow}");
+        return System.Threading.Tasks.ValueTask.CompletedTask;
     }
 }
 ```
@@ -1204,12 +1222,12 @@ using Aspose.Medical.Communication.Notifications;
 
 sealed class AssociationPolicy : INotificationHandler<AssociationRejectedNotification>
 {
-    public ValueTask Handle(AssociationRejectedNotification notification, CancellationToken cancellationToken)
+    public System.Threading.Tasks.ValueTask Handle(AssociationRejectedNotification notification, System.Threading.CancellationToken cancellationToken)
     {
         if (notification.Result == AssociationRejectResult.Transient)
-            Console.WriteLine("Retry may be possible later.");
+            System.Console.WriteLine("Retry may be possible later.");
 
-        return ValueTask.CompletedTask;
+        return System.Threading.Tasks.ValueTask.CompletedTask;
     }
 }
 ```

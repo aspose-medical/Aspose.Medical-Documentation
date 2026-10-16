@@ -13,8 +13,8 @@ A `DICOM` file contains medical imaging data used in healthcare applications. `A
 `Aspose.Medical` exposes the following APIs in `Aspose.Medical.Dicom.DicomFile` and the options in `Aspose.Medical.Dicom.Writers`:
 - `Aspose.Medical.Dicom.DicomFile.Save(string, Aspose.Medical.Dicom.Writers.SaveDicomToFileOptions?)`
 - `Aspose.Medical.Dicom.DicomFile.Save(System.IO.Stream, Aspose.Medical.Dicom.Writers.SaveDicomToStreamOptions?)`
-- `Aspose.Medical.Dicom.DicomFile.Save(System.IO.Pipelines.PipeWriter, bool, Aspose.Medical.Dicom.Writers.SaveDicomToPipeOptions?)`
-- `Aspose.Medical.Dicom.DicomFile.Save(System.IO.Pipelines.Pipe, bool, Aspose.Medical.Dicom.Writers.SaveDicomToPipeOptions?)`
+- `Aspose.Medical.Dicom.DicomFile.SaveAsync(System.IO.Pipelines.PipeWriter, bool, Aspose.Medical.Dicom.Writers.SaveDicomToPipeOptions?, System.Threading.CancellationToken)`
+- `Aspose.Medical.Dicom.DicomFile.SaveAsync(System.IO.Pipelines.Pipe, bool, Aspose.Medical.Dicom.Writers.SaveDicomToPipeOptions?, System.Threading.CancellationToken)`
 
 ## Saving `DICOM` to Files
 
@@ -26,7 +26,7 @@ The following example demonstrates how to save a `DICOM` file to a specified pat
 
 ```csharp
 // Create an instance of DicomFile (assuming a DICOM file is already created or loaded)
-Aspose.Medical.Dicom.DicomFile dicomFile = new();
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("input.dcm");
 
 // Define the output file path
 string outputFilePath = "output.dcm";
@@ -45,7 +45,7 @@ The following example demonstrates how to save a `DICOM` file to a specified pat
 
 ```csharp
 // Create an instance of DicomFile (assuming a DICOM file is already created or loaded)
-Aspose.Medical.Dicom.DicomFile dicomFile = new();
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("input.dcm");
 
 // Define the output file path
 string outputFilePath = "output.dcm";
@@ -74,10 +74,10 @@ It is possible to save a `DICOM` file to a stream by passing an open `System.IO.
 
 ```csharp
 // Create an instance of DicomFile (assuming a DICOM file is already created or loaded)
-Aspose.Medical.Dicom.DicomFile dicomFile = new();
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("input.dcm");
 
 // Create or open a stream
-System.IO.MemoryStream memoryStream = new();
+using System.IO.MemoryStream memoryStream = new();
 
 // Define custom save options for stream
 Aspose.Medical.Dicom.Writers.SaveDicomToStreamOptions options =
@@ -105,11 +105,12 @@ For producer/consumer scenarios, you can write directly to `System.IO.Pipelines`
 
 ```csharp
 // Create an instance of DicomFile (assuming a DICOM file is already created or loaded)
-Aspose.Medical.Dicom.DicomFile dicomFile = new();
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("input.dcm");
 
-// Create a Pipe and get the writer
-System.IO.Pipelines.Pipe pipeForWriter = Create();
-System.IO.Pipelines.PipeWriter pipeWriter = pipeForWriter.Writer;
+// Adapt a destination stream to a pipe writer.
+await using System.IO.FileStream output = File.Create("output.dcm");
+System.IO.Pipelines.PipeWriter pipeWriter = PipeWriter.Create(
+    output, new StreamPipeWriterOptions(leaveOpen: true));
 
 // Define options for pipeline save
 Aspose.Medical.Dicom.Writers.SaveDicomToPipeOptions options =
@@ -120,18 +121,40 @@ Aspose.Medical.Dicom.Writers.SaveDicomToPipeOptions options =
         ExplicitLengthSequenceItems = true
     };
 
-// Save to PipeWriter; complete writer when disposal happens inside Save
-dicomFile.Save(pipeWriter, options);
+// Complete the writer after saving; the output stream remains caller-owned.
+await dicomFile.SaveAsync(pipeWriter, completeOnDispose: true, options: options);
 ```
 
 ### Save to `Pipe`
 
 ```csharp
-// Create a Pipe
-System.IO.Pipelines.Pipe pipe = Create();
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("input.dcm");
+System.IO.Pipelines.Pipe pipe = new();
+await using System.IO.FileStream output = File.Create("output.dcm");
 
-// Use the overload that accepts Pipe directly
-dicomFile.Save(pipe, Aspose.Medical.Dicom.Writers.SaveDicomToPipeOptions.Default);
+// Start consuming before saving, so the producer can make progress under backpressure.
+System.Threading.Tasks.Task drain = pipe.Reader.CopyToAsync(output);
+try
+{
+    await dicomFile.SaveAsync(pipe, completeOnDispose: true);
+    await drain;
+}
+finally
+{
+    await pipe.Reader.CompleteAsync();
+}
+```
+
+Pipe destinations use `SaveAsync` and require the `completeOnDispose` argument. A live pipe needs a consumer running concurrently; otherwise a save can wait for buffer space. With `completeOnDispose: false`, the caller remains responsible for completing the writer when no more bytes will be produced.
+
+## Asynchronous saving
+
+`SaveAsync` supports file paths, streams, writers, and pipes, with an optional cancellation token. Synchronous `Save` supports file paths and streams. Await an asynchronous save before closing its destination or modifying the dataset. Stream overloads leave the supplied stream open.
+
+```csharp
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open("input.dcm");
+using System.Threading.CancellationTokenSource cancellation = new(System.TimeSpan.FromSeconds(30));
+await dicomFile.SaveAsync("output.dcm", cancellationToken: cancellation.Token);
 ```
 
 ## Options

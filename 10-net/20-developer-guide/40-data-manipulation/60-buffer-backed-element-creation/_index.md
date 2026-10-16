@@ -44,7 +44,7 @@ This API applies to the following buffer-backed value elements:
 
 ## Retaining encoded bytes with `IByteBuffer`
 
-`IByteBuffer.Span` must expose only the encoded value field. It must not include the tag, Value Representation (VR), or encoded length. The element retains the buffer and materializes typed values only when an operation requires them. Accessing `Data`, `Get`, `GetValues`, or `Count`, and modifying the element, requires typed values and therefore materializes encoded storage. A compatible binary DICOM write can copy encoded bytes directly without first creating typed storage.
+`IByteBuffer.Span` must expose only the encoded value field. It must not include the tag, Value Representation (VR), or encoded length. The element retains the buffer and materializes typed values only when an operation requires them. Accessing `Data`, `Get`, `GetValues`, or `Count`, or modifying existing values, materializes encoded storage. Replacing all values can discard the encoded contents without reading them. A compatible binary DICOM write can copy encoded bytes directly without first creating typed storage.
 
 For multi-byte primitive VRs, the public `Create` methods interpret the supplied bytes in the current platform's byte order. Prepare those bytes according to `BitConverter.IsLittleEndian`. Byte-oriented VRs do not have an endianness concern. Text element factories use the default DICOM text encoding; the current low-level factory does not accept a custom character-set context.
 
@@ -105,7 +105,7 @@ internal static class PooledByteBufferExample
         short value)
     {
         using System.Buffers.IMemoryOwner<byte> owner =
-            System.Buffers.MemoryPool<byte>.Shared.Rent(sizeof(short));
+            MemoryPool<byte>.Shared.Rent(sizeof(short));
 
         System.Memory<byte> encodedValue = owner.Memory[..sizeof(short)];
 
@@ -124,7 +124,7 @@ internal static class PooledByteBufferExample
 
         MemoryByteBuffer byteBuffer = new(encodedValue);
         Aspose.Medical.Dicom.Elements.SignedShort element =
-            Aspose.Medical.Dicom.Elements.SignedShort.Create(
+            SignedShort.Create(
                 Aspose.Medical.Dicom.Tags.Tag.PixelPaddingValue,
                 (ByteBuffer: byteBuffer, TypedBuffer: null));
 
@@ -144,7 +144,7 @@ An `ITypedBuffer<T>` supplies the element's current typed contents and implement
 - `Get` returns the current contents as mutable `Memory<T>`.
 - `Add`, `AddRange`, `Insert`, and `RemoveAt` implement the corresponding element mutations.
 
-The memory returned by `Get` is exposed as the element's live data view. It must contain exactly `Length` logical values in one contiguous region. The underlying array or rented block may be larger, but `Get` must return a slice that excludes unused capacity. This makes an oversized `ArrayPool<T>` or `MemoryPool<T>` allocation usable without exposing capacity as DICOM values.
+The memory returned by `Get` supplies the element's current values. It must contain exactly `Length` logical values in one contiguous region. Numeric and multi-value text elements expose this memory through `Data`; single-value text elements expose their text as a `string`. The underlying array or rented block may be larger, but `Get` must return a slice that excludes unused capacity. This makes an oversized `ArrayPool<T>` or `MemoryPool<T>` allocation usable without exposing capacity as DICOM values.
 
 Keep `Length` and `Get` inexpensive and allocation-free because data access, validation, size calculation, and serialization can query them repeatedly. Do not perform conversion, I/O, decompression, or other expensive work in `Get`.
 
@@ -181,7 +181,7 @@ internal sealed class MemoryTypedBuffer<T> :
             System.Span<T> current = _state.Values.Span;
             T[] updated = new T[current.Length + values.Length];
             current.CopyTo(updated);
-            values.CopyTo(updated.AsSpan(current.Length));
+            values.CopyTo(new System.Span<T>(updated, current.Length, values.Length));
             Publish(updated);
         }
     }
@@ -197,7 +197,7 @@ internal sealed class MemoryTypedBuffer<T> :
             T[] updated = new T[current.Length + 1];
             current[..index].CopyTo(updated);
             updated[index] = value;
-            current[index..].CopyTo(updated.AsSpan(index + 1));
+            current[index..].CopyTo(new System.Span<T>(updated, index + 1, current.Length - index));
             Publish(updated);
         }
     }
@@ -212,7 +212,7 @@ internal sealed class MemoryTypedBuffer<T> :
 
             T[] updated = new T[current.Length - 1];
             current[..index].CopyTo(updated);
-            current[(index + 1)..].CopyTo(updated.AsSpan(index));
+            current[(index + 1)..].CopyTo(new System.Span<T>(updated, index, current.Length - index - 1));
             Publish(updated);
         }
     }
@@ -238,10 +238,10 @@ internal static class TypedBufferExample
     internal static Aspose.Medical.Dicom.Dataset CreateDataset()
     {
         uint[] initialValues = [10u, 20u, 30u];
-        MemoryTypedBuffer<uint> typedBuffer = new(initialValues.AsMemory());
+        MemoryTypedBuffer<uint> typedBuffer = new(initialValues);
 
         Aspose.Medical.Dicom.Elements.UnsignedLong element =
-            Aspose.Medical.Dicom.Elements.UnsignedLong.Create(
+            UnsignedLong.Create(
                 Aspose.Medical.Dicom.Tags.Tag.DimensionIndexValues,
                 (ByteBuffer: null, TypedBuffer: typedBuffer));
 
@@ -256,7 +256,7 @@ internal static class TypedBufferExample
 
 Do not modify `initialValues` after passing it to the buffer unless shared mutation is intentional. `Memory<T>` is a view rather than an owner, so the memory's backing storage must remain valid while the element or any memory obtained from it can still be used. If the memory comes from `IMemoryOwner<T>`, the application must keep that owner alive for the required lifetime; Aspose.Medical does not dispose application-provided typed buffers or their owners.
 
-The element's `Data` property returns the current mutable memory view. Use the element indexer for individual values and `Data.Span` for allocation-free synchronous bulk access:
+For the numeric element in this example, `Data` returns the current mutable memory view. Use the element indexer for individual values and `Data.Span` for allocation-free synchronous bulk access:
 
 ```csharp
 internal static class TypedDataAccessExample

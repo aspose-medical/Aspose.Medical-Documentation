@@ -20,6 +20,7 @@ Every Aspose license comes with one-year subscription for free upgrades to new v
 * While Aspose.Medical evaluation version (without a license specified) provides full product functionality, it inserts an evaluation watermark at the rendered images and adds a license message during save operations.
 * Some tags can't be anonymized using the evaluation version.
 * `DICOM` transcoding is not available with the evaluation version.
+* Deferred large-value reading with `TagDataReadingStrategies.ReadLargeOnDemand` requires an on-premise license.
 
 ## Licensing in Aspose.Medical
 
@@ -65,7 +66,8 @@ You can load a license from a stream. This C# code shows you how to apply a lice
 Aspose.Medical.License license = new ();
 
 // Sets the license file path
-license.SetLicense(myStream);
+using System.IO.FileStream licenseStream = File.OpenRead("Aspose.Medical.lic");
+license.SetLicense(licenseStream);
 ```
 
 ### Embedded Resource

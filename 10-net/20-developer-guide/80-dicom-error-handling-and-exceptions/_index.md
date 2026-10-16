@@ -12,7 +12,7 @@ url: /net/developer-guide/dicom-error-handling-and-exceptions/
 
 ## Exception Hierarchy
 
-`Aspose.Medical` defines several exceptions that extend from `System.Exception` to represent specific failure scenarios.
+The following hierarchy shows the principal exceptions for DICOM file and element processing:
 
 ```
 System.Exception
@@ -26,26 +26,14 @@ System.Exception
 ## Understanding the Exception Classes
 
 ### `MedicalApiException`
-```csharp
-Aspose.Medical.Errors.MedicalApiException
-```
-
-This is the base class for all exceptions related to DICOM file processing in `Aspose.Medical`.
+`Aspose.Medical.Errors.MedicalApiException` is the base class for product-specific file and element processing errors. Standard .NET exceptions can also occur, including file I/O, argument, unsupported-operation, and cancellation exceptions.
 
 ### `BadDicomFileException`
-```csharp
-Aspose.Medical.Dicom.Errors.BadDicomFileException
-```
-
-This specific exception is thrown when a DICOM file is corrupted or incorrectly formatted.
+`Aspose.Medical.Dicom.Errors.BadDicomFileException` indicates that input cannot be recognized as a valid DICOM file or has an invalid file structure.
 
 ### `DicomValidationException`
 
-```csharp
-Aspose.Medical.Dicom.ValueValidation.DicomValidationException
-```
-
-This exception indicates that validation of DICOM file contents failed due to non-conformant data.
+`Aspose.Medical.Dicom.ValueValidation.DicomValidationException` reports invalid element values, incompatible value representations, or incorrect value multiplicity. It does not represent a complete validation of an instance against its DICOM IOD.
 
 ## Basic usage
 
@@ -54,34 +42,29 @@ The following example demonstrates how to correctly handle exceptions when worki
 ```csharp
 try
 {
-    ProcessDicomFile("invalid.dcm");
+    Aspose.Medical.Dicom.DicomFile file = DicomFile.Open("invalid.dcm");
+    System.Console.WriteLine($"Loaded {file.NumberOfFrames} frame(s).");
 }
 catch (Aspose.Medical.Dicom.Errors.BadDicomFileException ex)
 {
     // Handle the case where the file is invalid or corrupted.
-    Console.WriteLine("Error: The DICOM file is corrupted or has an invalid format.");
-    Console.WriteLine($"Details: {ex.Message}");
+    System.Console.WriteLine("Error: The DICOM file is corrupted or has an invalid format.");
+    System.Console.WriteLine($"Details: {ex.Message}");
 }
 catch (Aspose.Medical.Dicom.ValueValidation.DicomValidationException ex)
 {
     // Handle validation issues in the DICOM file.
-    Console.WriteLine("Error: DICOM file validation failed due to incorrect data.");
-    Console.WriteLine($"Details: {ex.Message}");
+    System.Console.WriteLine("Error: DICOM element validation failed.");
+    System.Console.WriteLine($"Details: {ex.Message}");
 }
 catch (Aspose.Medical.Errors.MedicalApiException ex)
 {
     // Handle any other generic DICOM-related errors.
-    Console.WriteLine("Error: A general issue occurred while processing the DICOM file.");
-    Console.WriteLine($"Details: {ex.Message}");
+    System.Console.WriteLine("Error: A general issue occurred while processing the DICOM file.");
+    System.Console.WriteLine($"Details: {ex.Message}");
 }
 ```
 
-1. Catching `BadDicomFileException` First
-    1. This is the most specific exception.
-    2. It is caught first to handle specific corrupt file scenarios.
-2. Catching `DicomValidationException` Next
-    1. This exception handles cases where a DICOM file doesn't conform to required standards.
-    2. It is placed after `BadDicomFileException` as it is slightly broader.
-3. Catching `MedicalApiException`
-    1. Any generic DICOM-related errors are caught here.
-    2. Since all other specific exceptions inherit from `MedicalApiException`, this ensures any other case is covered.
+`BadDicomFileException` and `DicomValidationException` are sibling types, so either may appear first. Both must precede their `MedicalApiException` base catch. Handle standard .NET exceptions separately when the application has a recovery path for them.
+
+For association and DIMSE failures, see [DICOM networking errors]({{< ref "10-net/20-developer-guide/100-dicom-networking/_index.md" >}}#handle-errors). DICOMweb transport and HTTP failures have their own [client error contract]({{< ref "10-net/20-developer-guide/110-dicomweb/50-client/_index.md" >}}).

@@ -10,6 +10,8 @@ url: /net/developer-guide/90-dicom-serialization/10-dicom-json-serialization/
 
 `Aspose.Medical.Dicom.Serialization.DicomJsonSerializer` converts DICOM datasets to and from UTF-8 DICOM JSON. It supports in-memory text, streams, pipelines, complete dataset arrays, and incremental asynchronous dataset sequences.
 
+Examples use application-supplied datasets (`dataset`, `responseDataset`, `firstDataset`, and `secondDataset`), an opened `dicomFile`, input streams or pipes, a `cancellationToken`, and an ASP.NET Core `httpContext` where applicable. `ProcessDatasetAsync` represents the application's dataset processing operation.
+
 ## Choose an API
 
 | Data shape | Serialize | Deserialize |
@@ -65,7 +67,7 @@ Aspose.Medical.Dicom.Dataset[]? restored =
 Synchronous stream methods read or write UTF-8 JSON and leave the supplied stream open:
 
 ```csharp
-using (System.IO.FileStream output = System.IO.File.Create("dataset.json"))
+using (System.IO.FileStream output = File.Create("dataset.json"))
 {
     Aspose.Medical.Dicom.Serialization.DicomJsonSerializer.Serialize(
         output,
@@ -73,7 +75,7 @@ using (System.IO.FileStream output = System.IO.File.Create("dataset.json"))
         writeIndented: true);
 }
 
-using System.IO.FileStream input = System.IO.File.OpenRead("dataset.json");
+using System.IO.FileStream input = File.OpenRead("dataset.json");
 Aspose.Medical.Dicom.Dataset? restored =
     Aspose.Medical.Dicom.Serialization.DicomJsonSerializer.Deserialize(input);
 ```
@@ -81,7 +83,7 @@ Aspose.Medical.Dicom.Dataset? restored =
 Use asynchronous stream methods when the surrounding workflow is asynchronous:
 
 ```csharp
-await using (System.IO.FileStream output = System.IO.File.Create("dataset.json"))
+await using (System.IO.FileStream output = File.Create("dataset.json"))
 {
     await Aspose.Medical.Dicom.Serialization.DicomJsonSerializer.SerializeAsync(
         output,
@@ -89,7 +91,7 @@ await using (System.IO.FileStream output = System.IO.File.Create("dataset.json")
         writeIndented: false);
 }
 
-await using System.IO.FileStream input = System.IO.File.OpenRead("dataset.json");
+await using System.IO.FileStream input = File.OpenRead("dataset.json");
 Aspose.Medical.Dicom.Dataset? restored =
     await Aspose.Medical.Dicom.Serialization.DicomJsonSerializer.DeserializeAsync(input);
 ```
@@ -111,6 +113,7 @@ This example runs a producer and consumer over the same pipe:
 
 ```csharp
 System.IO.Pipelines.Pipe pipe = new();
+bool writerCompleted = false;
 
 try
 {
@@ -125,18 +128,22 @@ try
         writeIndented: false,
         cancellationToken: cancellationToken);
 
+    await pipe.Writer.CompleteAsync();
+    writerCompleted = true;
     Aspose.Medical.Dicom.Dataset? restored = await readTask;
 }
 finally
 {
-    await pipe.Writer.CompleteAsync();
+    if (!writerCompleted)
+        await pipe.Writer.CompleteAsync();
+
     await pipe.Reader.CompleteAsync();
 }
 ```
 
 The asynchronous `PipeWriter` overloads flush serialized bytes but do not complete the writer. Deserialization does not complete the `PipeReader`.
 
-A JSON `PipeReader` deserializer consumes one complete JSON root and leaves following bytes unread. This makes it possible for an application protocol to frame another payload after the JSON value. The caller still owns that framing and the pipe endpoints.
+A JSON `PipeReader` deserializer reads one JSON value through the end of its input; any following content must be whitespace. The producer must signal the end of that input, as the example does by completing its writer. A second JSON root is rejected. For an application protocol carrying multiple payloads, supply a reader limited to the current payload; for a DICOM JSON dataset collection, use one JSON array. The caller owns framing and the pipe endpoints.
 
 In ASP.NET Core, the same API shape can be used directly with `HttpRequest.BodyReader` and `HttpResponse.BodyWriter`:
 
@@ -189,7 +196,7 @@ The `PipeWriter` overload provides the same incremental sequence support for pip
 To consume a JSON array one dataset at a time, use `DeserializeAsyncEnumerable`:
 
 ```csharp
-await using System.IO.FileStream input = System.IO.File.OpenRead("studies.json");
+await using System.IO.FileStream input = File.OpenRead("studies.json");
 
 await foreach (Aspose.Medical.Dicom.Dataset? dataset in
                Aspose.Medical.Dicom.Serialization.DicomJsonSerializer
@@ -204,7 +211,7 @@ await foreach (Aspose.Medical.Dicom.Dataset? dataset in
 }
 ```
 
-Each dataset is yielded when it is ready for use. A `null` array item is yielded as `null`; a `null` JSON root produces an empty sequence. The stream remains open, and any content following the array must be whitespace. A `PipeReader` overload is also available and leaves the caller responsible for completing the reader.
+By default, each dataset's referenced values are initialized before it is yielded. With `DeferValueInitialization = true`, the application must initialize deferred values explicitly. A `null` array item is yielded as `null`; a `null` JSON root produces an empty sequence. The stream remains open, and any content following the array must be whitespace. A `PipeReader` overload is also available and leaves the caller responsible for completing the reader; the producer must eventually signal the end of the array's input.
 
 Use `DeserializeListAsync` instead when the application needs the complete `Dataset[]` result before continuing.
 
@@ -254,7 +261,9 @@ Aspose.Medical.Dicom.Dataset? dataset =
 
 Configure a custom loader when the source requires authentication, authorization, URI mapping, caching, object-store access, or another application-specific policy.
 
-`IBulkDataLoader` defines synchronous loading. For `DeserializeAsync`, `DeserializeFileAsync`, `DeserializeListAsync`, and `DeserializeAsyncEnumerable`, prefer a loader that implements `IAsyncBulkDataLoader`. Its `GetDataAsync` method lets the data source use asynchronous I/O and observe the deserialization cancellation token. A synchronous-only `IBulkDataLoader` can still be supplied to asynchronous methods, but it does not make the underlying retrieval asynchronous. The returned memory becomes available to the DICOM element, so its backing storage must remain valid for as long as the element can access it.
+`IBulkDataLoader` defines synchronous loading. For `DeserializeAsync`, `DeserializeFileAsync`, `DeserializeListAsync`, and `DeserializeAsyncEnumerable`, prefer a loader that implements `IAsyncBulkDataLoader`. Its `GetDataAsync` method lets the data source use asynchronous I/O and observe the deserialization cancellation token. A synchronous-only `IBulkDataLoader` can still be supplied to asynchronous methods, but it does not make the underlying retrieval asynchronous. The returned asynchronous memory may be retained and modified by the DICOM element, so its backing storage must remain valid for as long as the element can access it.
+
+`IAsyncBulkDataLoader` also requires `Register(string uri)` to register a reference for later resolution. A loader can use registration to prepare its source or record required identifiers; a file loader needs no such preparation. Different references may be loaded concurrently, so a custom loader must protect shared mutable state. Registration is not a request to download the value.
 
 This file-based loader supports both synchronous and asynchronous calls:
 
@@ -262,6 +271,11 @@ This file-based loader supports both synchronous and asynchronous calls:
 sealed class FileBulkDataLoader :
     Aspose.Medical.Dicom.Serialization.IAsyncBulkDataLoader
 {
+    public void Register(string uri)
+    {
+        // File references require no preparation before retrieval.
+    }
+
     public System.Span<byte> GetData(string uri)
         => System.IO.File.ReadAllBytes(GetPath(uri));
 
@@ -297,20 +311,46 @@ Aspose.Medical.Dicom.Dataset? dataset =
 
 Because the loader is selected through the serializer options, the same JSON code can be integrated with an authenticated HTTP client, cloud storage SDK, database, cache, or another asynchronous data source chosen by the application.
 
+## Defer referenced value initialization
+
+`DicomJsonSerializerOptions.DeferValueInitialization` defaults to `false`: referenced values are ready when deserialization returns or yields a dataset. Set it to `true` when metadata must be read before its external values become available. The loader is still required, and inline values remain available. Reading an unresolved value, including its `Data` or `Count`, throws `MedicalApiException`; reading it does not start retrieval.
+
+This example parses metadata first, then explicitly loads an `OB` Pixel Data value when its file is available:
+
+```csharp
+string json = """
+    {"7FE00010":{"vr":"OB","BulkDataURI":"file:///C:/dicom/pixel-data.bin"}}
+    """;
+Aspose.Medical.Dicom.Serialization.DicomJsonSerializerOptions options = new()
+{
+    BulkDataLoader = Aspose.Medical.Dicom.Serialization.DefaultBulkDataLoader.Instance,
+    DeferValueInitialization = true
+};
+
+await using System.IO.MemoryStream input = new(System.Text.Encoding.UTF8.GetBytes(json));
+Aspose.Medical.Dicom.Dataset dataset =
+    await Aspose.Medical.Dicom.Serialization.DicomJsonSerializer.DeserializeAsync(
+        input,
+        options,
+        cancellationToken)
+    ?? throw new System.InvalidOperationException("Expected a dataset.");
+
+Aspose.Medical.Dicom.Elements.OtherByte pixelData =
+    dataset.Get<OtherByte>(
+        Aspose.Medical.Dicom.Tags.Tag.PixelData);
+
+// Make the referenced file available before this initialization step.
+await pixelData.BootstrapAsync(cancellationToken);
+System.Memory<byte> bytes = pixelData.Data;
+```
+
+Use the concrete element's `BootstrapAsync` after asynchronous deserialization and `Bootstrap` after synchronous deserialization. `Sequence.BootstrapAsync` or `Sequence.Bootstrap` initializes deferred values throughout its nested datasets. Initialize referenced values before any operation that reads them, including inline serialization; for a `DicomFile` this includes references in both `MetaInfo` and `Dataset`. Keep the loader and its data source usable until initialization finishes. Each deferred source supports one initialization attempt; if loading fails or is canceled, deserialize again to create fresh deferred values before retrying.
+
 ## Write BulkDataURI references
 
 Set `BulkDataConverter` to choose which supported element values should be represented by a URI. Return `null` to keep a value inline:
 
 ```csharp
-sealed class PixelDataUriConverter(string pixelDataUri) :
-    Aspose.Medical.Dicom.Serialization.IBulkDataConverter
-{
-    public string? GetBulkDataUri(Aspose.Medical.Dicom.Elements.IElement element)
-        => element.Tag == Aspose.Medical.Dicom.Tags.Tag.PixelData
-            ? pixelDataUri
-            : null;
-}
-
 Aspose.Medical.Dicom.Serialization.DicomJsonSerializerOptions options = new()
 {
     BulkDataConverter = new PixelDataUriConverter(
@@ -320,9 +360,18 @@ Aspose.Medical.Dicom.Serialization.DicomJsonSerializerOptions options = new()
 string json = Aspose.Medical.Dicom.Serialization.DicomJsonSerializer.Serialize(
     dataset,
     options);
+
+sealed class PixelDataUriConverter(string pixelDataUri) :
+    Aspose.Medical.Dicom.Serialization.IBulkDataConverter
+{
+    public string? GetBulkDataUri(Aspose.Medical.Dicom.Elements.IElement element)
+        => element.Tag == Aspose.Medical.Dicom.Tags.Tag.PixelData
+            ? pixelDataUri
+            : null;
+}
 ```
 
-The converter supplies the reference written into JSON; it does not store the element bytes. The application must make the referenced content available through its storage workflow before publishing the JSON.
+The converter supplies the reference written into JSON; it does not store the element bytes. The application must make the referenced content available through its storage workflow before publishing the JSON. Deserializing a reference does not configure the converter for a later serialization; supply a converter when the output must use external references again.
 
 ## Configure JSON output
 
@@ -332,6 +381,7 @@ The converter supplies the reference written into JSON; it does not store the el
 |---|---|
 | `BulkDataLoader` | Supplies values for `BulkDataURI` references. It must be set explicitly when the input contains or may contain those references. |
 | `BulkDataConverter` | Selects values to represent as `BulkDataURI` during serialization. |
+| `DeferValueInitialization` | Leaves referenced values for explicit initialization after deserialization. Defaults to `false`. |
 | `NumberHandling` | Writes `IS`, `DS`, `SV`, and `UV` values as JSON numbers (`AsNumber`) or strings (`AsString`). |
 | `UseKeywordsAsJsonKeys` | Uses DICOM keywords instead of tag numbers as property names. This is non-standard DICOM JSON. |
 | `WriteKeyword` | Adds a keyword attribute. This is non-standard DICOM JSON. |

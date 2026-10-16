@@ -7,13 +7,13 @@ url: /net/developer-guide/data-manipulation/adding-private-tags-to-tag-dictionar
 
 # Adding Private `Tags` to `Tag Dictionary` Using `Aspose.Medical`
 
-In order to ensure that tag descriptions and value representations are shown correctly, it is necessary to load a private tags file for the purpose of adding private tags to the default `Tag Dictionary` in `Aspose.Medical`.
+Load a private tag dictionary to associate an application's private attributes with descriptions, Value Representations (VR), and Value Multiplicity (VM). Each private dictionary is identified by its private creator. Loading this metadata does not add attribute values to a dataset.
 
 Please use the following code snippet to load private tags from XML file:
 
 ```csharp
-// Create a DICOM Tag for the element
-const string tagsXml = "path\to\custom-tag-dictionary.xml";
+// Load metadata for the application's private DICOM attributes.
+const string tagsXml = @"path\to\custom-tag-dictionary.xml";
 
 Aspose.Medical.Dicom.Tags.TagDictionary.Default.Load(tagsXml);
 ```
@@ -33,3 +33,5 @@ Aspose.Medical.Dicom.Tags.TagDictionary.Default.Load(tagsXml);
   </dictionary>
 </dictionaries>
 ```
+
+`group` and `element` use hexadecimal digits; `x` marks a wildcard digit. In an element such as `xx00`, the high byte can vary with the private block allocated to that creator. An optional `keyword` attribute registers a name for `TagDictionary.FindByKeyword` and `Tag.TryParse`; the element text supplies its display description. Use unique keywords when searching through the default dictionary, which also searches the registered private dictionaries.

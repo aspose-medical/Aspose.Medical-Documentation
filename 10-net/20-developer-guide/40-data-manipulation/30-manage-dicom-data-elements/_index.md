@@ -19,7 +19,7 @@ This documentation provides a guide on managing DICOM data elements using the `A
 - `DateTime` - [Date Time (DT) VR](https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html#:~:text=DT-,Date%20Time,-A%20concatenated%20date)
 - `DecimalString` - [Decimal String (DS) VR](https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html#:~:text=DS-,Decimal%20String,-A%20string%20of)
 - `FloatingPointDouble` - [Floating Point Double (FD) VR](https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html#:~:text=FD-,Floating%20Point%20Double,-Double%20precision%20binary)
-- `FloatingPointSingle` - [Floating Point Single (FL) VR]()
+- `FloatingPointSingle` - [Floating Point Single (FL) VR](https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html)
 - `IntegerString` - [Integer String (IS) VR](https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html#:~:text=IS-,Integer%20String,-A%20string%20of)
 - `LongString` - [Long String (LO) VR](https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html#:~:text=LO-,Long%20String,-A%20character%20string)
 - `LongText` - [Long Text (LT) VR](https://dicom.nema.org/medical/dicom/current/output/chtml/part05/sect_6.2.html#:~:text=LT-,Long%20Text,-A%20character%20string)
@@ -55,7 +55,7 @@ This documentation provides a guide on managing DICOM data elements using the `A
 - `Data`: Returns mutable `System.Memory<T>` for `ValueElement<T>` implementations, or `System.Memory<string>` for multi-value text elements. Use `Data.Span` for synchronous loops and bulk operations.
 - `Get<T>(int index)` and `Get<T>(System.Index index)`: Retrieve a value and convert it to the requested type when necessary.
 - `GetValues<T>()`: Retrieves all stored values, converting them to the requested type when necessary.
-- `GetOrDefault<T>(int index)`: Retrieves a converted value at the specified index, or returns the default value when the index is out of range.
+- `GetOrDefault<T>(int index)`: Retrieves a converted value at the specified index, or returns the default value when the index is out of range. Conversion errors can still throw.
 - `CopyDataToArray()`: Allocates an array containing a copy of the element's current values.
 
 ### Prefer the Indexer for Direct Value Access
@@ -85,7 +85,7 @@ string value = patientName[0];
 System.Console.WriteLine(value); // Doe^Jane
 ```
 
-The indexer changes an existing value in place and does not perform DICOM value validation. Assign only values that are valid for the element's tag and Value Representation. Continue to use `Add`, `Insert`, `RemoveAt`, and `Replace` when changing the number or arrangement of values.
+The indexer changes an existing value in place and does not perform DICOM value validation. Assign only values that are valid for the element's tag and Value Representation. Continue to use `Add`, `Insert`, `RemoveAt`, and `Replace` when changing the number or arrangement of values. Single-value text elements such as `LongText` expose a `string Data` property instead of `Memory<string>`; assign that property to replace their text.
 
 ### Use `Data` for Bulk Access
 
@@ -141,7 +141,7 @@ To add a single value to an element:
 
 ```csharp
 // Create a DICOM Tag for the element
-Aspose.Medical.Dicom.Tags.Tag tag = Aspose.Medical.Dicom.Tags.Tag.TableOfYBreakPoints;
+Aspose.Medical.Dicom.Tags.Tag tag = Tag.TableOfYBreakPoints;
 
 // Initialize FloatingPointDouble with a value
 Aspose.Medical.Dicom.Elements.FloatingPointDouble element = new(tag, []);
@@ -154,7 +154,7 @@ To add multiple values to an element at once:
 
 ```csharp
 // Create a DICOM Tag for the element
-Aspose.Medical.Dicom.Tags.Tag tag = Aspose.Medical.Dicom.Tags.Tag.TableOfYBreakPoints;
+Aspose.Medical.Dicom.Tags.Tag tag = Tag.TableOfYBreakPoints;
 
 // Initialize FloatingPointDouble with a value
 Aspose.Medical.Dicom.Elements.FloatingPointDouble element = new(tag, []);
@@ -170,7 +170,7 @@ You can insert a value at a specific index using the `Insert` method.
 
 ```csharp
 // Create a DICOM Tag for the element
-Aspose.Medical.Dicom.Tags.Tag tag = Aspose.Medical.Dicom.Tags.Tag.TableOfYBreakPoints;
+Aspose.Medical.Dicom.Tags.Tag tag = Tag.TableOfYBreakPoints;
 
 // Initialize FloatingPointDouble with a value
 Aspose.Medical.Dicom.Elements.FloatingPointDouble element = new(tag, [1.1, 2.2, 4.4]);
@@ -187,7 +187,7 @@ The `Remove` method deletes the first occurrence of a specific value.
 
 ```csharp
 // Create a DICOM Tag for the element
-Aspose.Medical.Dicom.Tags.Tag tag = Aspose.Medical.Dicom.Tags.Tag.TableOfYBreakPoints;
+Aspose.Medical.Dicom.Tags.Tag tag = Tag.TableOfYBreakPoints;
 
 // Initialize FloatingPointDouble with a value
 Aspose.Medical.Dicom.Elements.FloatingPointDouble element = new(tag, [5.5, 6.6, 7.7, 6.6]);
@@ -200,7 +200,7 @@ The `RemoveAt` method removes the value at a specified index.
 
 ```csharp
 // Create a DICOM Tag for the element
-Aspose.Medical.Dicom.Tags.Tag tag = Aspose.Medical.Dicom.Tags.Tag.TableOfYBreakPoints;
+Aspose.Medical.Dicom.Tags.Tag tag = Tag.TableOfYBreakPoints;
 
 // Initialize FloatingPointDouble with a value
 Aspose.Medical.Dicom.Elements.FloatingPointDouble element = new(tag, [11.1, 22.2, 33.3]);
@@ -215,7 +215,7 @@ The `Replace` method allows resetting the element’s values with a new collecti
 
 ```csharp
 // Create a DICOM Tag for the element
-Aspose.Medical.Dicom.Tags.Tag tag = Aspose.Medical.Dicom.Tags.Tag.TableOfYBreakPoints;
+Aspose.Medical.Dicom.Tags.Tag tag = Tag.TableOfYBreakPoints;
 
 // Initialize FloatingPointDouble with a value
 Aspose.Medical.Dicom.Elements.FloatingPointDouble element = new(tag, [100.1, 200.2, 300.3]);

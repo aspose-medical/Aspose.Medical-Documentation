@@ -10,6 +10,8 @@ url: /net/developer-guide/90-dicom-serialization/20-dicom-xml-serialization/
 
 `Aspose.Medical.Dicom.Serialization.DicomXmlSerializer` converts a DICOM `Dataset` to and from Native DICOM Model XML. The serializer supports synchronous and asynchronous text and stream workflows, caller-owned `PipeReader` and `PipeWriter` endpoints, incremental reading of consecutive XML fragments, cancellation-aware asynchronous operations, inline binary values, and external Bulk Data references.
 
+Examples use application-supplied datasets (`dataset` and `responseDataset`), input streams, a `cancellationToken`, and an ASP.NET Core `httpContext` where applicable. `ProcessDatasetAsync` represents the application's dataset processing operation.
+
 ## Choose an API
 
 | Scenario | Serialize | Deserialize |
@@ -17,7 +19,7 @@ url: /net/developer-guide/90-dicom-serialization/20-dicom-xml-serialization/
 | XML text in memory | `Serialize(Dataset, ...)` | `Deserialize(string, ...)` |
 | General .NET I/O | `Serialize(Stream, ...)` or `SerializeAsync(Stream, ...)` | `Deserialize(Stream, ...)` or `DeserializeAsync(Stream, ...)` |
 | Pipeline-based I/O | `SerializeAsync(PipeWriter, ...)` | `DeserializeAsync(PipeReader, ...)` |
-| Consecutive XML fragments | Serialize one `Dataset` document at a time | `DeserializeAsyncEnumerable(Stream, ...)` or `DeserializeAsyncEnumerable(PipeReader, ...)` |
+| Consecutive XML fragments | Serialize individual documents, then omit their declarations when assembling a fragment sequence | `DeserializeAsyncEnumerable(Stream, ...)` or `DeserializeAsyncEnumerable(PipeReader, ...)` |
 
 Native DICOM Model XML represents one dataset per document. Use the single-result deserialization methods for one document and `DeserializeAsyncEnumerable` to read consecutive Native DICOM Model XML fragments.
 
@@ -50,14 +52,14 @@ Aspose.Medical.Dicom.Dataset restored =
 Synchronous stream methods leave the supplied stream open:
 
 ```csharp
-using (System.IO.FileStream output = System.IO.File.Create("dataset.xml"))
+using (System.IO.FileStream output = File.Create("dataset.xml"))
 {
     Aspose.Medical.Dicom.Serialization.DicomXmlSerializer.Serialize(
         output,
         dataset);
 }
 
-using System.IO.FileStream input = System.IO.File.OpenRead("dataset.xml");
+using System.IO.FileStream input = File.OpenRead("dataset.xml");
 Aspose.Medical.Dicom.Dataset restored =
     Aspose.Medical.Dicom.Serialization.DicomXmlSerializer.Deserialize(input);
 ```
@@ -65,7 +67,7 @@ Aspose.Medical.Dicom.Dataset restored =
 Asynchronous stream methods perform asynchronous I/O and propagate cancellation:
 
 ```csharp
-await using (System.IO.FileStream output = System.IO.File.Create("dataset.xml"))
+await using (System.IO.FileStream output = File.Create("dataset.xml"))
 {
     await Aspose.Medical.Dicom.Serialization.DicomXmlSerializer.SerializeAsync(
         output,
@@ -73,7 +75,7 @@ await using (System.IO.FileStream output = System.IO.File.Create("dataset.xml"))
         cancellationToken: cancellationToken);
 }
 
-await using System.IO.FileStream input = System.IO.File.OpenRead("dataset.xml");
+await using System.IO.FileStream input = File.OpenRead("dataset.xml");
 Aspose.Medical.Dicom.Dataset restored =
     await Aspose.Medical.Dicom.Serialization.DicomXmlSerializer.DeserializeAsync(
         input,
@@ -88,6 +90,7 @@ Pipeline overloads allow Native DICOM XML to flow directly through `System.IO.Pi
 
 ```csharp
 System.IO.Pipelines.Pipe pipe = new();
+bool writerCompleted = false;
 
 try
 {
@@ -101,18 +104,22 @@ try
         dataset,
         cancellationToken: cancellationToken);
 
+    await pipe.Writer.CompleteAsync();
+    writerCompleted = true;
     Aspose.Medical.Dicom.Dataset restored = await readTask;
 }
 finally
 {
-    await pipe.Writer.CompleteAsync();
+    if (!writerCompleted)
+        await pipe.Writer.CompleteAsync();
+
     await pipe.Reader.CompleteAsync();
 }
 ```
 
 The serializer flushes the XML document but does not complete the `PipeWriter`. The deserializer does not complete the `PipeReader`. The caller remains responsible for both endpoints.
 
-An XML reader may buffer beyond the document element. Supply one complete XML document to each `DeserializeAsync(PipeReader, ...)` invocation. Use `DeserializeAsyncEnumerable` when a stream or pipe contains consecutive Native DICOM Model XML fragments.
+An XML reader may buffer beyond the document element. Supply one complete XML document to each `DeserializeAsync(PipeReader, ...)` invocation and signal the end of its input; the example completes the producer's writer before awaiting the result. Use `DeserializeAsyncEnumerable` when a stream or pipe contains consecutive Native DICOM Model XML fragments.
 
 In ASP.NET Core, use the request and response pipelines directly:
 
@@ -136,7 +143,7 @@ The web host owns these endpoints; application code should not complete them.
 `DeserializeAsyncEnumerable` reads one dataset for each Native DICOM Model XML fragment and leaves the stream open:
 
 ```csharp
-await using System.IO.FileStream input = System.IO.File.OpenRead("datasets.xml");
+await using System.IO.FileStream input = File.OpenRead("datasets.xml");
 
 await foreach (Aspose.Medical.Dicom.Dataset dataset in
                Aspose.Medical.Dicom.Serialization.DicomXmlSerializer
@@ -148,7 +155,7 @@ await foreach (Aspose.Medical.Dicom.Dataset dataset in
 }
 ```
 
-The `PipeReader` overload provides the same fragment-sequence behavior and leaves the caller responsible for completing the reader.
+The `PipeReader` overload provides the same fragment-sequence behavior and leaves the caller responsible for completing the reader. Supply consecutive `NativeDicomModel` elements without XML declarations. The serializer's output includes a declaration, so remove document declarations before combining that output as a fragment sequence. HTTP multipart framing is a separate concern; the DICOMweb payload readers handle multipart XML bodies.
 
 ## Load Bulk Data
 
@@ -174,12 +181,30 @@ Supply a custom loader for authenticated endpoints, UUID mapping, object storage
 
 `IBulkDataLoader` defines synchronous loading. For `DeserializeAsync` and `DeserializeAsyncEnumerable`, prefer a loader that implements `IAsyncBulkDataLoader`. Its `GetDataAsync` method lets the data source use asynchronous I/O and observe the deserialization cancellation token. A synchronous-only `IBulkDataLoader` can still be supplied to asynchronous methods, but it does not make the underlying retrieval asynchronous.
 
+`IAsyncBulkDataLoader` also requires `Register(string uri)` to register a reference for later resolution. Registration can prepare a source or record an identifier; it does not require immediate retrieval. A file loader can leave it empty. Different references may be loaded concurrently, so protect any shared mutable loader state. Memory returned asynchronously may be retained and modified by the element and must remain valid while it is in use.
+
 This loader resolves file URI references in either mode:
 
 ```csharp
+Aspose.Medical.Dicom.Serialization.DicomXmlSerializerOptions options = new()
+{
+    BulkDataLoader = new FileBulkDataLoader()
+};
+
+Aspose.Medical.Dicom.Dataset dataset =
+    await Aspose.Medical.Dicom.Serialization.DicomXmlSerializer.DeserializeAsync(
+        xmlStream,
+        options,
+        cancellationToken);
+
 sealed class FileBulkDataLoader :
     Aspose.Medical.Dicom.Serialization.IAsyncBulkDataLoader
 {
+    public void Register(string uri)
+    {
+        // File references require no preparation before retrieval.
+    }
+
     public System.Span<byte> GetData(string uri)
         => System.IO.File.ReadAllBytes(GetPath(uri));
 
@@ -196,35 +221,51 @@ sealed class FileBulkDataLoader :
 
     private static string GetPath(string uri) => new System.Uri(uri).LocalPath;
 }
+```
 
+Because the loader is selected through the serializer options, the same XML code can be integrated with different storage policies without changing the DICOM parsing workflow.
+
+## Defer referenced value initialization
+
+`DicomXmlSerializerOptions.DeferValueInitialization` defaults to `false`: referenced values are initialized before a dataset is returned or yielded. Set it to `true` to parse metadata before its external values become available. The loader is still required, and inline values remain available. Reading an unresolved value, including its `Data` or `Count`, throws `MedicalApiException`; reading it does not start retrieval.
+
+This example explicitly loads an `OB` Pixel Data value after parsing its XML reference:
+
+```csharp
+string xml = """
+    <NativeDicomModel>
+      <DicomAttribute tag="7FE00010" vr="OB">
+        <BulkData uri="file:///C:/dicom/pixel-data.bin" />
+      </DicomAttribute>
+    </NativeDicomModel>
+    """;
 Aspose.Medical.Dicom.Serialization.DicomXmlSerializerOptions options = new()
 {
-    BulkDataLoader = new FileBulkDataLoader()
+    BulkDataLoader = Aspose.Medical.Dicom.Serialization.DefaultBulkDataLoader.Instance,
+    DeferValueInitialization = true
 };
 
 Aspose.Medical.Dicom.Dataset dataset =
     await Aspose.Medical.Dicom.Serialization.DicomXmlSerializer.DeserializeAsync(
-        xmlStream,
+        xml,
         options,
         cancellationToken);
+Aspose.Medical.Dicom.Elements.OtherByte pixelData =
+    dataset.Get<OtherByte>(
+        Aspose.Medical.Dicom.Tags.Tag.PixelData);
+
+// Make the referenced file available before this initialization step.
+await pixelData.BootstrapAsync(cancellationToken);
+System.Memory<byte> bytes = pixelData.Data;
 ```
 
-Because the loader is selected through the serializer options, the same XML code can be integrated with different storage policies without changing the DICOM parsing workflow.
+Use the concrete element's `BootstrapAsync` after asynchronous deserialization and `Bootstrap` after synchronous deserialization. `Sequence.BootstrapAsync` or `Sequence.Bootstrap` initializes deferred values throughout its nested datasets. Initialize referenced values before any operation that reads them, including inline serialization, and keep the loader and its data source usable until initialization finishes. Each deferred source supports one initialization attempt; if loading fails or is canceled, deserialize again to create fresh deferred values before retrying.
 
 ## Write Bulk Data references
 
 Set `BulkDataConverter` to choose supported values that should be represented externally. Returning `null` keeps an element value inline:
 
 ```csharp
-sealed class PixelDataUriConverter(string pixelDataUri) :
-    Aspose.Medical.Dicom.Serialization.IBulkDataConverter
-{
-    public string? GetBulkDataUri(Aspose.Medical.Dicom.Elements.IElement element)
-        => element.Tag == Aspose.Medical.Dicom.Tags.Tag.PixelData
-            ? pixelDataUri
-            : null;
-}
-
 Aspose.Medical.Dicom.Serialization.DicomXmlSerializerOptions options = new()
 {
     BulkDataConverter = new PixelDataUriConverter(
@@ -234,9 +275,18 @@ Aspose.Medical.Dicom.Serialization.DicomXmlSerializerOptions options = new()
 string xml = Aspose.Medical.Dicom.Serialization.DicomXmlSerializer.Serialize(
     dataset,
     options);
+
+sealed class PixelDataUriConverter(string pixelDataUri) :
+    Aspose.Medical.Dicom.Serialization.IBulkDataConverter
+{
+    public string? GetBulkDataUri(Aspose.Medical.Dicom.Elements.IElement element)
+        => element.Tag == Aspose.Medical.Dicom.Tags.Tag.PixelData
+            ? pixelDataUri
+            : null;
+}
 ```
 
-The resulting XML contains a `<BulkData uri="..." />` reference for Pixel Data. The converter supplies the reference only; the application remains responsible for storing the bytes and making them available to the corresponding loader or external consumer.
+The resulting XML contains a `<BulkData uri="..." />` reference for Pixel Data. The converter supplies the reference only; the application remains responsible for storing the bytes and making them available to the corresponding loader or external consumer. Deserializing a reference does not configure the converter for a later serialization; supply a converter when the output must use external references again.
 
 ## Configure XML serialization
 
@@ -246,6 +296,7 @@ The resulting XML contains a `<BulkData uri="..." />` reference for Pixel Data. 
 |---|---|
 | `BulkDataLoader` | Supplies values for URI or UUID Bulk Data references. It must be set explicitly when the input contains or may contain those references. |
 | `BulkDataConverter` | Selects element values to represent as Bulk Data references during serialization. |
+| `DeferValueInitialization` | Leaves referenced values for explicit initialization after deserialization. Defaults to `false`. |
 | `Default` | Provides the default option set. |
 
 The same options apply to string, stream, and pipeline overloads.

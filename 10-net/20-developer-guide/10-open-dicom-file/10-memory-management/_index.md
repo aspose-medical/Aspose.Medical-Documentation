@@ -35,7 +35,7 @@ The tag data reading strategy defines how `DICOM` tags are loaded into memory. T
 This strategy is suitable for small to moderate DICOM files.
 
 ```csharp
-Aspose.Medical.Dicom.DicomFile dicomFile = Aspose.Medical.Dicom.DicomFile.Open(
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open(
     "file.dcm",
     options: new Aspose.Medical.Dicom.Readers.ReadDicomFileOptions
     {
@@ -47,24 +47,24 @@ Aspose.Medical.Dicom.DicomFile dicomFile = Aspose.Medical.Dicom.DicomFile.Open(
 
 ### Load DICOM File with Deferred Loading of Large Tags
 
-This strategy loads all small tags immediately but defers the loading of large data until explicitly accessed. Ideal for large `DICOM` files when you don't always need to use all tag data.
+This strategy loads small values immediately and defers large values until accessed. It requires an on-premise license and is unsupported for a deflated dataset transfer syntax; use `ReadAll` or `SkipLargeTags` for deflated input. For path-based reading, keep the original file available and unchanged until all deferred values have been read. For stream-based reading, the stream must support seeking and remain open and unchanged for that period. Do not overwrite the input file while deferred values still refer to it.
 
 ```csharp
-Aspose.Medical.Dicom.DicomFile dicomFile = Aspose.Medical.Dicom.DicomFile.Open(
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open(
     "large_file.dcm",
     options: new Aspose.Medical.Dicom.Readers.ReadDicomFileOptions
     {
         FallbackEncoding = System.Text.Encoding.UTF8
     },
-    strategy: Aspose.Medical.Dicom.Readers.TagDataReadingStrategies.ReadLargeOnDemand(largeObjectSizeKb: 128) // Tags > 128 KB will be deferred
+    strategy: Aspose.Medical.Dicom.Readers.TagDataReadingStrategies.ReadLargeOnDemand(largeObjectSizeKb: 128) // Values >= 128 KiB will be deferred
 );
 ```
 
-Later, when you access a large tag, it will be loaded on demand.
+Later, using `dicomFile` from the previous example, access a deferred value while its original source is still available. This example requires an ICC Profile element in the input file.
 ```csharp
 Aspose.Medical.Dicom.Dataset dataset = dicomFile.Dataset;
 Aspose.Medical.Dicom.Elements.OtherByte iccProfile =
-    dataset.Get<Aspose.Medical.Dicom.Elements.OtherByte>(
+    dataset.Get<OtherByte>(
         Aspose.Medical.Dicom.Tags.Tag.ICCProfile);
 
 System.Span<byte> profileBytes = iccProfile.Data.Span;
@@ -75,13 +75,13 @@ System.Span<byte> profileBytes = iccProfile.Data.Span;
 For scenarios where memory footprint must be minimized, and large tag data is not needed.
 
 ```csharp
-Aspose.Medical.Dicom.DicomFile dicomFile = Aspose.Medical.Dicom.DicomFile.Open(
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open(
     "large_file.dcm",
     options: new Aspose.Medical.Dicom.Readers.ReadDicomFileOptions
     {
         FallbackEncoding = System.Text.Encoding.UTF8
     },
-    strategy: Aspose.Medical.Dicom.Readers.TagDataReadingStrategies.SkipLargeTags(largeObjectSizeKb: 256) // Skip tags > 256 KB
+    strategy: Aspose.Medical.Dicom.Readers.TagDataReadingStrategies.SkipLargeTags(largeObjectSizeKb: 256) // Skip values >= 256 KiB
 );
 ```
 
@@ -97,18 +97,18 @@ For both `ReadLargeOnDemand()` and `SkipLargeTags()`, you can customize the size
 
   - A tag is considered “large” if its value is greater than or equal to the threshold.
   - If `0` or not specified, the default 64 KB threshold will apply.
-  - Values are clamped internally to be ≥ 0 and ≤ `int.MaxValue`.
+  - Supply a positive threshold whose byte equivalent fits in `int`; one kilobyte here means 1024 bytes.
 
 ---
 
 
 ## Advanced: Load `DICOM` from Stream
 
-All strategies work with stream-based file access too.
+File and stream overloads support these strategies. Deferred reading requires a seekable stream that stays open for subsequent value access. `Pipe` and `PipeReader` overloads support `ReadAll` and `SkipLargeTags`, and reject `ReadLargeOnDemand`.
 
 ```csharp
-using System.IO.FileStream fileStream = System.IO.File.OpenRead("file.dcm");
-Aspose.Medical.Dicom.DicomFile dicomFile = Aspose.Medical.Dicom.DicomFile.Open(
+using System.IO.FileStream fileStream = File.OpenRead("file.dcm");
+Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open(
     fileStream,
     options: new Aspose.Medical.Dicom.Readers.ReadDicomStreamOptions
     {
@@ -122,11 +122,13 @@ Aspose.Medical.Dicom.DicomFile dicomFile = Aspose.Medical.Dicom.DicomFile.Open(
 
 ## Strategy Summary
 
-| Strategy Method                                              | Memory Usage | Load Time | Access Speed |
-|--------------------------------------------------------------|--------------|-----------|--------------|
-| ReadAll()                                                    | High         | Slow      | Fast         |
-| ReadLargeOnDemand(int largeObjectSizeKb = 64)                | Medium       | Medium    | Medium       |
-| SkipLargeTags(int largeObjectSizeKb = 64)                    | Low          | Fast      | N/A (skipped)|
+| Strategy | Retained values | Later access |
+| --- | --- | --- |
+| `ReadAll()` | All read values are retained in memory. | No deferred source reads. |
+| `ReadLargeOnDemand(largeObjectSizeKb)` | Large values retain a reference to their source until read. | First access reads the value from the original file or stream. |
+| `SkipLargeTags(largeObjectSizeKb)` | Large values are omitted. | Reopen the original input with another strategy if those values are needed. |
+
+Actual memory use and load time depend on the transfer syntax, value sizes, and which values the application accesses. A skipped dataset is incomplete and should not be used as a lossless copy of the original file.
 
 ---
 

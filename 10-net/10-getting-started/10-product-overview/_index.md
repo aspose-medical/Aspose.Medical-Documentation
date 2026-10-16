@@ -40,7 +40,7 @@ Aspose.Medical does not require third-party **applications**, for example, Micro
 
 ## Performance and Scalability
 
-Aspose.Medical is designed to perform greatly on both a server or client. Aspose.Medical is a single .NET assembly that can be deployed with any .NET application by simply copying it. You do not need to worry about any other services or modules.
+Aspose.Medical can be used in server and client applications. Deploy the core assembly together with its package dependencies; NuGet resolves these during restore. ASP.NET Core DICOMweb hosting is supplied by the separate `Aspose.Medical.Dicom.Web.AspNetCore` package. See [installation]({{< ref "/10-net/10-getting-started/30-installation" >}}) and [DICOMweb hosting]({{< ref "/10-net/20-developer-guide/110-dicomweb/40-aspnet-core" >}}).
 
 Aspose.Medical is multithread safe as long as only one thread works on a DICOM file at a time. This is a typical scenario to have one thread working on one file. Different threads can safely work on different DICOM files at the same time.
 

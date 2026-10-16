@@ -7,7 +7,7 @@ url: /net/getting-started/installation/
 
 # Installation
 
-The installation process for Aspose.Medical for .NET is straightforward and depend on the distribution format you choose. The library is available in both NuGet and ZIP formats.
+Use a project targeting .NET 10 for this release. Install Aspose.Medical through NuGet or reference the assemblies from its ZIP distribution.
 
 ## Installing via NuGet
 
@@ -26,6 +26,8 @@ The installation process for Aspose.Medical for .NET is straightforward and depe
 2. Navigate to the directory containing your project.
 3. Run the following command:
    - `dotnet add package Aspose.Medical`
+
+To host DICOMweb in ASP.NET Core, also install `Aspose.Medical.Dicom.Web.AspNetCore` from the same release and follow the [hosting guide]({{< ref "/10-net/20-developer-guide/110-dicomweb/40-aspnet-core" >}}).
 
 
 
