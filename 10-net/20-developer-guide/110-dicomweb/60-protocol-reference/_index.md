@@ -7,7 +7,7 @@ url: /net/developer-guide/dicomweb/protocol-reference/
 
 # Protocol and API reference
 
-This checklist maps the public DICOMweb surface in the current source to this guide. Related overloads share an explanation. Transaction classes are singletons (`Instance`) used to select an operation, while `DicomWebService` identifies a family. `DicomWebRoute` describes a transaction's method, relative path template, required/optional role, WebSocket flag, request and response media types, and default representation; `BuildPath` expands escaped route values. `DicomWebApplicationBuilder.Enable`/`Disable` accept either a service or transaction. `RetrieveCapabilities` cannot be disabled or replaced. `DicomWebCapabilities.Routes` is the built application's immutable route snapshot; `CreateContent(baseUri, accept)` selects JSON or WADL content, or returns `null` when neither is acceptable.
+This reference covers the core DICOMweb APIs in `Aspose.Medical` and the ASP.NET Core hosting APIs in the separate `Aspose.Medical.Dicom.Web.AspNetCore` NuGet package. Related overloads share an explanation. Transaction classes are singletons (`Instance`) used to select an operation, while `DicomWebService` identifies a family. `DicomWebRoute` describes a transaction's method, relative path template, required/optional role, WebSocket flag, request and response media types, and default representation; `BuildPath` expands escaped route values. `DicomWebApplicationBuilder.Enable`/`Disable` accept either a service or transaction. `RetrieveCapabilities` cannot be disabled or replaced. `DicomWebCapabilities.Routes` is the built application's immutable route snapshot; `CreateContent(baseUri, accept)` selects JSON or WADL content, or returns `null` when neither is acceptable.
 
 | Public API area | Guide section |
 | --- | --- |
@@ -55,12 +55,34 @@ Content may read or enumerate source data when the host writes it. Keep datasets
 | Payload-reader method | Accepted body and result |
 | --- | --- |
 | `ReadDatasetAsync` | One DICOM JSON dataset object, one Native DICOM Model XML document, or multipart content containing exactly one metadata dataset. |
-| `ReadDatasetsAsync` | A DICOM JSON array, one XML document, or multipart metadata. JSON metadata parts contain arrays; XML metadata parts contain individual documents. Returns datasets in payload order. |
+| `ReadDatasetsAsync` | A DICOM JSON array, one XML document, or multipart metadata. JSON metadata parts contain arrays; XML metadata parts contain individual documents. Returns datasets in payload order with referenced values initialized. |
+| `ReadDatasetsLazyAsync` | The same metadata forms as `ReadDatasetsAsync`. Bulk Data referenced outside single-part JSON/XML payloads remains deferred and requires explicit initialization; multipart datasets are returned with referenced values initialized. |
 | `ReadOptionalDatasetAsync` | The same metadata forms as `ReadDatasetAsync` when bytes are present; an empty body produces an empty dataset even without a media type. |
 | `ReadDicomFileAsync` | One single-part `application/dicom` payload. |
 | `ReadDicomFilesAsync` | One single-part `application/dicom` file or a multipart sequence of Part 10 files. It does not parse raw frame or bulk-data bytes as files. |
 
-`DicomWebClientResponse` exposes the same four non-optional semantic readers and checks HTTP success before parsing. `DicomWebRequest` also exposes those readers, with one useful difference: its `ReadDicomFileAsync` accepts either a single-part file or a multipart body containing exactly one file. Zero or multiple files fail that request convenience method. Use the plural reader when the transaction permits several files.
+For multipart payloads, referenced bulk data is expected to be supplied in separate parts of the same payload. Data supplied in those parts is initialized after the corresponding parts are read, without an additional request. `ReadDatasetsLazyAsync` returns those datasets with their referenced values initialized; read those values directly without an explicit bootstrap call.
+
+`DicomWebClientResponse` exposes the five non-optional semantic readers, including `ReadDatasetsLazyAsync`, and checks HTTP success before parsing. Its `ContentReader` is the raw `System.IO.Pipelines.PipeReader`; call semantic readers on the response itself. `DicomWebRequest` exposes the four non-optional readers other than `ReadDatasetsLazyAsync`, with one useful difference: its `ReadDicomFileAsync` accepts either a single-part file or a multipart body containing exactly one file. Zero or multiple files fail that request convenience method. Use the plural reader when the transaction permits several files.
+
+For a caller-owned pipe containing a DICOM JSON array, construct a payload reader and select deferred reading explicitly. This example assumes `System.IO.Pipelines.PipeReader bodyPipe`, an application-supplied `Aspose.Medical.Dicom.Serialization.IAsyncBulkDataLoader bulkDataLoader`, and `System.Threading.CancellationToken cancellationToken`:
+
+```csharp
+await using Aspose.Medical.Dicom.Web.DicomWebPayloadReader reader = new(
+    bodyPipe,
+    leaveOpen: true,
+    contentType: System.Net.Http.Headers.MediaTypeHeaderValue.Parse(
+        Aspose.Medical.Dicom.Web.DicomWebMediaTypes.ApplicationDicomJson),
+    bulkDataLoader: bulkDataLoader);
+await foreach (Aspose.Medical.Dicom.Dataset metadata in
+    reader.ReadDatasetsLazyAsync(cancellationToken).WithCancellation(cancellationToken))
+{
+    System.Console.WriteLine(metadata.GetSingleValueOrDefault<ushort>(Aspose.Medical.Dicom.Tags.Tag.Rows, 0));
+    await metadata.BootstrapAsync(cancellationToken);
+}
+```
+
+The example reads Rows when returned inline and initializes asynchronous deferred values before any later value access. The supplied loader remains necessary when references occur; use `DiscardingBulkDataLoader.Instance` explicitly if they should become empty. See [metadata initialization and source lifetimes]({{< ref "/10-net/20-developer-guide/110-dicomweb/50-client" >}}#read-metadata-before-loading-bulk-data).
 
 All semantic readers and the raw pipe advance the same forward-only body; choose one consumption path. Keep the payload reader alive until reading or enumeration ends, and dispose it afterward. `leaveOpen: false` completes the supplied pipe on disposal; `true` leaves completion to its owner. Content location and part headers identify items in multipart responses created by the library.
 

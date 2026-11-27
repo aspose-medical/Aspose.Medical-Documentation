@@ -227,13 +227,25 @@ Because the loader is selected through the serializer options, the same XML code
 
 ## Defer referenced value initialization
 
-`DicomXmlSerializerOptions.DeferValueInitialization` defaults to `false`: referenced values are initialized before a dataset is returned or yielded. Set it to `true` to parse metadata before its external values become available. The loader is still required, and inline values remain available. Reading an unresolved value, including its `Data` or `Count`, throws `MedicalApiException`; reading it does not start retrieval.
+`DicomXmlSerializerOptions.DeferValueInitialization` controls automatic initialization of referenced values and defaults to `false`. Set it to `true` to read metadata before its external values are available. A loader is still required, and inline values remain available. Reading an unresolved value's `Data` or `Count` does not start retrieval.
 
-This example explicitly loads an `OB` Pixel Data value after parsing its XML reference:
+If deferred value access throws `MedicalApiException` with the message `The buffer contents are unavailable because bootstrap has not completed successfully.`, check whether the required element or dataset bootstrap step was omitted after deserialization.
+
+This example initializes only Pixel Data. The document in the Content Sequence remains deferred:
 
 ```csharp
 string xml = """
     <NativeDicomModel>
+      <DicomAttribute tag="00100020" vr="LO">
+        <Value number="1">patient-1</Value>
+      </DicomAttribute>
+      <DicomAttribute tag="0040A730" vr="SQ">
+        <Item number="1">
+          <DicomAttribute tag="00420011" vr="OB">
+            <BulkData uri="file:///C:/dicom/document.bin" />
+          </DicomAttribute>
+        </Item>
+      </DicomAttribute>
       <DicomAttribute tag="7FE00010" vr="OB">
         <BulkData uri="file:///C:/dicom/pixel-data.bin" />
       </DicomAttribute>
@@ -251,15 +263,67 @@ Aspose.Medical.Dicom.Dataset dataset =
         options,
         cancellationToken);
 Aspose.Medical.Dicom.Elements.OtherByte pixelData =
-    dataset.Get<OtherByte>(
+    dataset.Get<Aspose.Medical.Dicom.Elements.OtherByte>(
         Aspose.Medical.Dicom.Tags.Tag.PixelData);
 
-// Make the referenced file available before this initialization step.
+// Make the referenced pixel-data file available before this step.
 await pixelData.BootstrapAsync(cancellationToken);
 System.Memory<byte> bytes = pixelData.Data;
 ```
 
-Use the concrete element's `BootstrapAsync` after asynchronous deserialization and `Bootstrap` after synchronous deserialization. `Sequence.BootstrapAsync` or `Sequence.Bootstrap` initializes deferred values throughout its nested datasets. Initialize referenced values before any operation that reads them, including inline serialization, and keep the loader and its data source usable until initialization finishes. Each deferred source supports one initialization attempt; if loading fails or is canceled, deserialize again to create fresh deferred values before retrying.
+Alternatively, initialize all asynchronous deferred values, including those in nested datasets, with `Dataset.BootstrapAsync`. Choose this approach on a freshly deserialized dataset instead of initializing the same source twice:
+
+```csharp
+Aspose.Medical.Dicom.Dataset freshDataset =
+    await Aspose.Medical.Dicom.Serialization.DicomXmlSerializer.DeserializeAsync(
+        xml,
+        options,
+        cancellationToken);
+
+// Make both referenced files available before this step.
+await freshDataset.BootstrapAsync(cancellationToken);
+System.Memory<byte> pixelBytes =
+    freshDataset.Get<Aspose.Medical.Dicom.Elements.OtherByte>(
+        Aspose.Medical.Dicom.Tags.Tag.PixelData).Data;
+System.Memory<byte> documentBytes =
+    freshDataset.Get<Aspose.Medical.Dicom.Elements.Sequence>(
+        Aspose.Medical.Dicom.Tags.Tag.ContentSequence).Items[0]
+    .Get<Aspose.Medical.Dicom.Elements.OtherByte>(
+        Aspose.Medical.Dicom.Tags.Tag.EncapsulatedDocument).Data;
+```
+
+Use `BootstrapAsync` after asynchronous deserialization. After synchronous `Deserialize`, use the concrete element's `Bootstrap`; `Sequence.Bootstrap` also initializes synchronous deferred values in its nested datasets. `Dataset.BootstrapAsync` initializes asynchronous sources and does not replace synchronous element initialization. Initialize values before operations that read them, including inline serialization, and keep the loader and its source usable until initialization finishes. Each deferred source supports one initialization attempt; after failure or cancellation, deserialize again before retrying.
+
+## Discard externally referenced values
+
+Select `DiscardingBulkDataLoader.Instance` explicitly when the referenced content is not needed. It supplies empty values without accessing the referenced sources. Using the same XML above with deferred initialization, apply those empty replacements before reading or processing the dataset:
+
+```csharp
+Aspose.Medical.Dicom.Serialization.DicomXmlSerializerOptions options = new()
+{
+    BulkDataLoader = Aspose.Medical.Dicom.Serialization.DiscardingBulkDataLoader.Instance,
+    DeferValueInitialization = true
+};
+Aspose.Medical.Dicom.Dataset dataset =
+    await Aspose.Medical.Dicom.Serialization.DicomXmlSerializer.DeserializeAsync(
+        xml,
+        options,
+        cancellationToken);
+
+await dataset.BootstrapAsync(cancellationToken);
+System.Memory<byte> pixelBytes =
+    dataset.Get<Aspose.Medical.Dicom.Elements.OtherByte>(
+        Aspose.Medical.Dicom.Tags.Tag.PixelData).Data;
+System.Memory<byte> documentBytes =
+    dataset.Get<Aspose.Medical.Dicom.Elements.Sequence>(
+        Aspose.Medical.Dicom.Tags.Tag.ContentSequence).Items[0]
+    .Get<Aspose.Medical.Dicom.Elements.OtherByte>(
+        Aspose.Medical.Dicom.Tags.Tag.EncapsulatedDocument).Data;
+string patientId = dataset.GetSingleValue<string>(Aspose.Medical.Dicom.Tags.Tag.PatientID);
+// Both byte memories are empty; patientId is still "patient-1".
+```
+
+The element tags remain, and inline values are preserved. This is an opt-in replacement with empty values, not postponement of retrieval: the discarded content cannot later be recovered from this dataset. Without `DeferValueInitialization`, no manual bootstrap step is needed.
 
 ## Write Bulk Data references
 

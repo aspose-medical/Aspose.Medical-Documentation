@@ -23,5 +23,7 @@ These are links to some useful resources:
 - [Aspose.Medical for .NET Release Notes](https://releases.aspose.com/medical/net/release-notes/)
 - [Aspose.Medical for .NET Product Page](https://products.aspose.com/medical/net/)
 - [Download Aspose.Medical for .NET New Releases](https://releases.aspose.com/medical/net/)
-- [Download Aspose.Medical for .NET NuGet Package](https://www.nuget.org/packages/Aspose.Medical.NET/)
+- [Download Aspose.Medical for .NET NuGet Package](https://www.nuget.org/packages/Aspose.Medical/)
+- [Install the ASP.NET Core DICOMweb bridge NuGet package](https://www.nuget.org/packages/Aspose.Medical.Dicom.Web.AspNetCore)
+- [ASP.NET Core DICOMweb package documentation]({{< ref "/10-net/20-developer-guide/110-dicomweb/40-aspnet-core" >}})
 - [Aspose.Medical for .NET API Reference Guide](https://reference.aspose.com/medical/net)

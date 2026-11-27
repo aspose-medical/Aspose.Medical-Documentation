@@ -23,10 +23,8 @@ To use Aspose.Medical for .NET effectively, ensure your development and runtime 
 
 4. Dependencies
 
-   Aspose.Medical for .NET has the following external dependencies:
-
-   - The .NET 10 runtime. The core library has no NuGet package dependencies.
-   - Hosting through `Aspose.Medical.Dicom.Web.AspNetCore` also requires ASP.NET Core 10. The core library can be used without an ASP.NET Core host.
+   - The `Aspose.Medical` core package requires the .NET 10 runtime and has no additional NuGet package dependencies.
+   - The separate `Aspose.Medical.Dicom.Web.AspNetCore` package requires the exact compatible `Aspose.Medical` package and the ASP.NET Core 10 shared framework (`Microsoft.AspNetCore.App`). NuGet restores the core dependency automatically. See the bridge [requirements and deployment guidance]({{< ref "/10-net/20-developer-guide/110-dicomweb/40-aspnet-core" >}}). The core library can be used without an ASP.NET Core host.
 
 Ensure your environment is set up with the required runtime libraries.
 

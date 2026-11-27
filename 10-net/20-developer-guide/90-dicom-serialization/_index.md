@@ -29,7 +29,9 @@ An `IBulkDataLoader` supplies referenced values synchronously. For asynchronous 
 
 Custom `IAsyncBulkDataLoader` implementations provide `Register(string uri)` as well as `GetData` and `GetDataAsync`. Registration records a reference for later retrieval; a loader that needs no preparation can leave `Register` empty. Asynchronous loading may resolve different references concurrently, so shared loader state must support concurrent calls. Returned asynchronous memory may be retained and modified by the element and must remain valid while it is in use.
 
-Both option types implement `IDicomSerializerOptions` and expose `DeferValueInitialization`, which defaults to `false`. By default, referenced values are initialized before a dataset is returned or yielded. Set this option to `true` when the metadata must be parsed before referenced data is available, then explicitly initialize the affected elements before reading their values. This does not remove the requirement to configure a Bulk Data loader. The format-specific pages show the initialization methods and their lifetime rules.
+Both option types implement `IDicomSerializerOptions` and expose `DeferValueInitialization`, which defaults to `false`. Set this option to `true` to leave referenced values for explicit initialization. After asynchronous deserialization, use a concrete element's `BootstrapAsync` for selected values, or `Dataset.BootstrapAsync` for all asynchronous deferred values in the dataset and its nested datasets. After synchronous deserialization, use the concrete element's `Bootstrap`. Reading deferred values does not initialize them, and a Bulk Data loader is still required.
+
+To omit externally referenced content, explicitly select `DiscardingBulkDataLoader.Instance`. It supplies empty values without accessing the referenced sources; element tags and inline values remain intact. With `DeferValueInitialization = true`, initialize the deferred values to apply those empty replacements before reading them. The discarded values cannot be recovered from the resulting dataset. The format-specific pages show both approaches.
 
 ## Summary
 
@@ -41,7 +43,7 @@ Use the simplest API that preserves the behavior your application needs:
 - Choose JSON `IAsyncEnumerable<Dataset?>` APIs when dataset collections should be handled incrementally.
 - Explicitly configure a Bulk Data loader before deserializing input that contains or may contain external references.
 - Prefer `IAsyncBulkDataLoader` for asynchronous deserialization; use `DefaultBulkDataLoader.Instance` when its supported URI schemes and unauthenticated access fit the application.
-- Enable `DeferValueInitialization` only when the application will explicitly initialize referenced element values after parsing.
+- Enable `DeferValueInitialization` when the application will explicitly initialize referenced element values after parsing; choose `DiscardingBulkDataLoader.Instance` when those values should become empty.
 
 See the format-specific pages for complete examples and ownership rules:
 

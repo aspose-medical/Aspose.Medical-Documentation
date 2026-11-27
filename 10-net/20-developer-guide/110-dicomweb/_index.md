@@ -7,9 +7,11 @@ url: /net/developer-guide/dicomweb/
 
 # DICOMweb
 
+To host DICOMweb services in ASP.NET Core, install the separate [Aspose.Medical.Dicom.Web.AspNetCore NuGet package](https://www.nuget.org/packages/Aspose.Medical.Dicom.Web.AspNetCore). This bridge connects the core DICOMweb application to ASP.NET Core dependency injection, endpoint routing, HTTP responses, and WebSocket notifications. The [ASP.NET Core integration guide]({{< ref "/10-net/20-developer-guide/110-dicomweb/40-aspnet-core" >}}) covers package requirements, installation, dependencies, licensing, and server configuration.
+
 DICOMweb exchanges DICOM resources through HTTP. Its *service* is a family of resources; a *transaction* is one operation with a method, path, query rules, request representation, and response representation. The Studies service includes QIDO-RS search, WADO-RS retrieval, and STOW-RS storage. Other families cover WADO-URI, UPS worklists and notifications, storage commitment, modality worklists, performed procedure steps, and non-patient instances.
 
-`Aspose.Medical.Dicom.Web.DicomWebApplication` resolves and dispatches transactions without owning an HTTP listener. A host translates an inbound HTTP request into `DicomWebRequest`, calls `ProcessAsync`, and writes the returned `DicomWebResponse` or exposes a `DicomWebNotificationSession` through WebSocket. The supplied ASP.NET Core adapter performs that translation. `DicomWebClient` is a separate HTTP user agent: it can call any compatible DICOMweb server and does not require `DicomWebApplication` on the remote side.
+`Aspose.Medical.Dicom.Web.DicomWebApplication` resolves and dispatches transactions without owning an HTTP listener. A host translates an inbound HTTP request into `DicomWebRequest`, calls `ProcessAsync`, and writes the returned `DicomWebResponse` or exposes a `DicomWebNotificationSession` through WebSocket. The ASP.NET Core bridge package performs that translation. `DicomWebClient` is a separate HTTP user agent: it can call any compatible DICOMweb server and does not require `DicomWebApplication` on the remote side.
 
 | Responsibility | Owner |
 | --- | --- |

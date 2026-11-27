@@ -16,7 +16,7 @@ For Part 10 retrieval through the Studies service, a `transfer-syntax` parameter
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });
@@ -30,7 +30,13 @@ Aspose.Medical.Dicom.Web.DicomWebClientResult<Aspose.Medical.Dicom.Web.Transacti
 System.Console.WriteLine(result.Value.File.MetaInfo.TransferSyntax);
 ```
 
-Use `DicomWebRetrieveOptions` for metadata too. `AcceptedMediaTypes = [DicomWebMediaTypes.ApplicationDicomJson]` asks for DICOM JSON; `MultipartRelatedDicomXml` requests a multipart Native DICOM Model XML collection where the route allows one. Metadata can contain external Bulk Data references. Configure `DicomWebClientOptions.BulkDataLoader` when your application needs to resolve those references while parsing; do not assume a particular invocation time for the loader.
+Use `DicomWebRetrieveOptions` for metadata too. `AcceptedMediaTypes = [DicomWebMediaTypes.ApplicationDicomJson]` asks for DICOM JSON; `MultipartRelatedDicomXml` requests a multipart Native DICOM Model XML collection where the route allows one.
+
+`RetrieveStudyMetadataAsync`, `RetrieveSeriesMetadataAsync`, and `RetrieveInstanceMetadataAsync` defer initialization of Bulk Data referenced outside single-part JSON and XML response payloads. Inspect tags and inline values first, then call a concrete element's `BootstrapAsync(token)` for a selected value or `Dataset.BootstrapAsync(token)` for the dataset and its nested sequence items. Accessing a deferred element's `Data`, `Count`, or values before initialization throws `MedicalApiException`; it does not trigger retrieval.
+
+Multipart metadata is expected to supply referenced bulk data in other parts of the same response. Data supplied in those parts is initialized after the corresponding parts are read, without an additional request. Multipart datasets are returned with referenced values initialized, so read those values directly rather than applying the explicit bootstrap steps used for deferred single-part metadata.
+
+Configure `DicomWebClientOptions.BulkDataLoader` whenever metadata can contain external references, even when their values will be initialized later. An application-supplied `IAsyncBulkDataLoader` controls retrieval and authentication. Select `DiscardingBulkDataLoader.Instance` explicitly when referenced values should become empty instead; deferred values still require bootstrap before those empty values can be read. See [metadata initialization examples]({{< ref "/10-net/20-developer-guide/110-dicomweb/50-client" >}}#read-metadata-before-loading-bulk-data) and the [serializer's deferred-value contract]({{< ref "/10-net/20-developer-guide/90-dicom-serialization/10-dicom-json-serialization" >}}#defer-referenced-value-initialization).
 
 For study or series retrieval, the typed client returns a one-pass `DicomWebClientStream<DicomFile>` and handles multipart Part 10 parsing. The lower-level `DicomWebClientResponse.ReadDicomFilesAsync` accepts single-part or multipart DICOM, while `ReadDicomFileAsync` accepts only one single-part `application/dicom` body. Neither file reader parses arbitrary octet-stream frame or bulk-data parts.
 
@@ -40,7 +46,7 @@ The current typed `NonPatientInstances.RetrieveAsync` helper cannot consume mult
 
 ## Declare a JPEG representation
 
-`IDicomWebRepresentationProvider.SupportedMediaTypes` controls which rendered transaction/media-type combinations are registered and advertised. `GetResponseMediaTypes` can narrow the choices for a particular request. This provider declares only instance JPEG rendering; it relies on the interface's default `RetrieveAsync`, which renders a single-frame instance as JPEG and honors quality. Viewport, window, ICC profile processing, whole multi-frame rendering, and other output formats require an implementation of `RetrieveAsync`. MPR and 3D need a custom transaction handler because the bundled standard handler does not implement them.
+`IDicomWebRepresentationProvider.SupportedMediaTypes` controls which rendered transaction/media-type combinations are registered and advertised. `GetResponseMediaTypes` can narrow the choices for a particular request. This provider declares only instance JPEG rendering; it relies on the interface's default `RetrieveAsync`, which renders a single-frame instance as JPEG and honors quality. The JPEG carries no JFIF, Exif or XMP metadata, so it states no resolution. Viewport, window, ICC profile processing, whole multi-frame rendering, images with more than 65500 rows or columns, and other output formats require an implementation of `RetrieveAsync`; the default thumbnail policy passes over those large images, and a rendered or thumbnail request for one such instance or for frames of it is answered 406 Not Acceptable. MPR and 3D need a custom transaction handler because the bundled standard handler does not implement them.
 
 ```csharp
 public sealed class JpegInstanceRepresentations :
@@ -48,10 +54,10 @@ public sealed class JpegInstanceRepresentations :
 {
     public System.Collections.Immutable.ImmutableDictionary<Aspose.Medical.Dicom.Web.DicomWebTransaction,
         System.Collections.Immutable.ImmutableArray<string>> SupportedMediaTypes { get; } =
-        ImmutableDictionary<DicomWebTransaction,
-            ImmutableArray<string>>.Empty.Add(
+        System.Collections.Immutable.ImmutableDictionary<Aspose.Medical.Dicom.Web.DicomWebTransaction,
+            System.Collections.Immutable.ImmutableArray<string>>.Empty.Add(
                 Aspose.Medical.Dicom.Web.Transactions.RetrieveRenderedInstance.Instance,
-                [DicomWebMediaTypes.ImageJpeg]);
+                [Aspose.Medical.Dicom.Web.DicomWebMediaTypes.ImageJpeg]);
 
     public System.Collections.Immutable.ImmutableArray<string> GetResponseMediaTypes(
         Aspose.Medical.Dicom.Web.Providers.DicomWebRepresentationRequest request) =>
@@ -68,7 +74,7 @@ The corresponding client call supplies quality and streams the returned bytes di
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });
@@ -80,7 +86,7 @@ Aspose.Medical.Dicom.Web.DicomWebRenderOptions render = new()
 await using Aspose.Medical.Dicom.Web.DicomWebClientResponse image =
     await client.Studies.RetrieveRenderedInstanceAsync("1.2.3", "1.2.3.4", "1.2.3.4.5", render);
 image.EnsureSuccessStatusCode();
-await using System.IO.FileStream output = File.Create("instance.jpg");
+await using System.IO.FileStream output = System.IO.File.Create("instance.jpg");
 await image.ContentReader.CopyToAsync(output);
 ```
 
@@ -104,7 +110,7 @@ The server's representation provider must implement the requested controls. The 
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });
@@ -120,7 +126,7 @@ Aspose.Medical.Dicom.Web.DicomWebRenderOptions render = new()
 await using Aspose.Medical.Dicom.Web.DicomWebClientResponse image =
     await client.Studies.RetrieveRenderedInstanceAsync("1.2.3", "1.2.3.4", "1.2.3.4.5", render);
 image.EnsureSuccessStatusCode();
-await using System.IO.FileStream output = File.Create("windowed-instance.jpg");
+await using System.IO.FileStream output = System.IO.File.Create("windowed-instance.jpg");
 await image.ContentReader.CopyToAsync(output);
 ```
 
@@ -133,19 +139,19 @@ The standard provider resolves `bulkdata/{study}/{series}/{instance}/{attributeP
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });
 await using Aspose.Medical.Dicom.Web.DicomWebClientResponse bulk =
     await client.Studies.RetrieveBulkDataAsync("bulkdata/1.2.3/1.2.3.4/1.2.3.4.5/7FE00010",
-        new DicomWebRetrieveOptions
+        new Aspose.Medical.Dicom.Web.DicomWebRetrieveOptions
         {
             AcceptedMediaTypes = [Aspose.Medical.Dicom.Web.DicomWebMediaTypes.MultipartRelatedOctetStream]
         });
 bulk.EnsureSuccessStatusCode();
 System.Console.WriteLine(bulk.ContentType);
-await using System.IO.FileStream output = File.Create("bulk.multipart");
+await using System.IO.FileStream output = System.IO.File.Create("bulk.multipart");
 await bulk.ContentReader.CopyToAsync(output);
 ```
 
@@ -154,7 +160,7 @@ Bulk-data and frame methods return a raw `DicomWebClientResponse` because their 
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });
@@ -166,7 +172,7 @@ await using Aspose.Medical.Dicom.Web.DicomWebClientResponse frames =
     await client.Studies.RetrieveFramesAsync("1.2.3", "1.2.3.4", "1.2.3.4.5", [1, 2], options);
 frames.EnsureSuccessStatusCode();
 System.Console.WriteLine(frames.ContentType);
-await using System.IO.FileStream output = File.Create("frames.multipart");
+await using System.IO.FileStream output = System.IO.File.Create("frames.multipart");
 await frames.ContentReader.CopyToAsync(output);
 ```
 
@@ -177,12 +183,12 @@ The following sends two files without constructing one combined byte array. It a
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });
 Aspose.Medical.Dicom.Web.DicomWebContent content =
-    DicomWebContent.FromDicomFiles(ReadFilesAsync(["first.dcm", "second.dcm"]));
+    Aspose.Medical.Dicom.Web.DicomWebContent.FromDicomFiles(ReadFilesAsync(["first.dcm", "second.dcm"]));
 Aspose.Medical.Dicom.Web.DicomWebClientResult<Aspose.Medical.Dicom.Web.Transactions.StoreInstancesResult> stored =
     await client.Studies.StoreAsync(content);
 System.Console.WriteLine(stored.Value.Response.Count);

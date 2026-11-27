@@ -29,6 +29,25 @@ Aspose.Medical.Dicom.DicomFile transcodedDcm = dcm.Transcode(TransferSyntax.Jpeg
 transcodedDcm.Save("output.dcm");
 ```
 
+## Transcoding to JPEG
+
+`Aspose.Medical` encodes these JPEG transfer syntaxes:
+
+- `JpegProcess1` - JPEG Baseline (`1.2.840.10008.1.2.4.50`), lossy, for 8-bit monochrome and color images.
+- `JpegExtended24` - JPEG Extended (`1.2.840.10008.1.2.4.51`), lossy, for monochrome images: 8-bit samples as 8-bit frames, and 16-bit samples with up to 12 stored bits as 12-bit frames.
+- `JpegProcess14` and `JpegProcess14Sv1` - JPEG Lossless (`1.2.840.10008.1.2.4.57` and `1.2.840.10008.1.2.4.70`), lossless for images of 1 to 16 stored bits in 8-bit or 16-bit samples: the frames decode to exactly the source pixel values. Releases before 26.11 encoded these two transfer syntaxes with lossy JPEG.
+
+```csharp
+// Load existing file
+Aspose.Medical.Dicom.DicomFile dcm = DicomFile.Open("input.dcm");
+
+// Transcode the loaded file to JPEG Lossless, First-Order Prediction Transfer Syntax.
+Aspose.Medical.Dicom.DicomFile transcodedDcm = dcm.Transcode(TransferSyntax.JpegProcess14Sv1);
+
+// Save the transcoded file
+transcodedDcm.Save("output.dcm");
+```
+
 ## Transcoding to JPEG XL
 
 `Aspose.Medical` supports the JPEG XL transfer syntaxes. Encoding is available for:

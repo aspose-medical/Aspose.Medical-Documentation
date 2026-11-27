@@ -48,7 +48,7 @@ public sealed class InMemoryWorkflowDatasets :
         lock (gate)
         {
             Aspose.Medical.Dicom.Web.Providers.DicomWebVersionedDataset? result =
-                items.TryGetValue(uid, out DicomWebVersionedDataset? stored)
+                items.TryGetValue(uid, out Aspose.Medical.Dicom.Web.Providers.DicomWebVersionedDataset? stored)
                     ? new() { Dataset = new(stored.Dataset), Revision = stored.Revision }
                     : null;
             return System.Threading.Tasks.ValueTask.FromResult(result);
@@ -228,7 +228,7 @@ Register the providers with the hosting-neutral builder; ASP.NET Core uses the c
 InMemoryWorkflowDatasets workitems = new();
 InMemoryWorklistSubscriptions subscriptions = new();
 Aspose.Medical.Dicom.Web.DicomWebApplication application =
-    DicomWebApplication.CreateBuilder()
+    Aspose.Medical.Dicom.Web.DicomWebApplication.CreateBuilder()
         .AddStandardWorklistService(workitems, subscriptions)
         .Build();
 ```
@@ -238,7 +238,7 @@ With that service exposed under `/dicomweb`, the following client subscribes to 
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });
@@ -303,7 +303,7 @@ Pass a **different** `InMemoryWorkflowDatasets` instance to `AddStandardModality
 ```csharp
 InMemoryWorkflowDatasets procedureSteps = new();
 Aspose.Medical.Dicom.Web.DicomWebApplication mppsApplication =
-    DicomWebApplication.CreateBuilder()
+    Aspose.Medical.Dicom.Web.DicomWebApplication.CreateBuilder()
         .AddStandardModalityPerformedProcedureStepService(procedureSteps)
         .Build();
 ```
@@ -311,7 +311,7 @@ Aspose.Medical.Dicom.Web.DicomWebApplication mppsApplication =
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });

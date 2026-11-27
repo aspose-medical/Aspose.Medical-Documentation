@@ -7,6 +7,8 @@ url: /net/developer-guide/dicomweb/hosting-neutral/
 
 # Hosting-neutral integration
 
+These APIs are included in the `Aspose.Medical` NuGet package. For an ASP.NET Core server, install the separate bridge package and follow the [ASP.NET Core integration guide]({{< ref "/10-net/20-developer-guide/110-dicomweb/40-aspnet-core" >}}).
+
 `DicomWebApplication` has no socket, HTTP listener, or dependency-injection requirement. Build it once with standard and/or custom handlers, then give each inbound request a `DicomWebRequest` whose `Path` is relative to the DICOMweb service root. The host owns HTTP parsing, authentication, authorization, header and query extraction, request body lifetime, and cancellation. `ProcessAsync` resolves a route, attaches route values, validates the DICOMweb envelope, dispatches the transaction, and returns a `DicomWebApplicationResult`.
 
 The following adapter shows the complete public request boundary for a host that already has an HTTP request stream. It does not assume an ASP.NET Core request object:
@@ -25,15 +27,15 @@ public static async System.Threading.Tasks.ValueTask<(
     bool isWebSocketRequest,
     System.Threading.CancellationToken requestAborted)
 {
-    Aspose.Medical.Dicom.Web.DicomWebHeaders fields = new(headers.Select(header =>
+    Aspose.Medical.Dicom.Web.DicomWebHeaders fields = new(System.Linq.Enumerable.Select(headers, header =>
         System.Collections.Generic.KeyValuePair.Create(
             header.Key, System.Collections.Immutable.ImmutableArray.CreateRange(header.Value))));
     System.Net.Http.Headers.MediaTypeHeaderValue? contentType =
-        MediaTypeHeaderValue.TryParse(
-            fields.GetFirstOrDefault("Content-Type"), out MediaTypeHeaderValue? parsed)
+        System.Net.Http.Headers.MediaTypeHeaderValue.TryParse(
+            fields.GetFirstOrDefault("Content-Type"), out System.Net.Http.Headers.MediaTypeHeaderValue? parsed)
             ? parsed : null;
-    System.IO.Pipelines.PipeReader pipe = PipeReader.Create(
-        requestBody, new StreamPipeReaderOptions(leaveOpen: true));
+    System.IO.Pipelines.PipeReader pipe = System.IO.Pipelines.PipeReader.Create(
+        requestBody, new System.IO.Pipelines.StreamPipeReaderOptions(leaveOpen: true));
     Aspose.Medical.Dicom.Web.DicomWebPayloadReader payload =
         new(pipe, false, contentType, null);
     try

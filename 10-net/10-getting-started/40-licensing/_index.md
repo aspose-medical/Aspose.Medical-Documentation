@@ -17,7 +17,7 @@ Every Aspose license comes with one-year subscription for free upgrades to new v
 
 ### Evaluation version limitations
 
-* While Aspose.Medical evaluation version (without a license specified) provides full product functionality, it inserts an evaluation watermark at the rendered images and adds a license message during save operations.
+* While Aspose.Medical evaluation version (without a license specified) provides full product functionality, it inserts an evaluation watermark at the rendered images and at the images written by its JPEG, PNG, BMP, JPEG XL and PPM encoders (see [Converting DICOM to JPEG, PNG, BMP and JPEG XL]({{< ref "/10-net/20-developer-guide/55-converting-dicom-to-images" >}})), and adds a license message during save operations.
 * Some tags can't be anonymized using the evaluation version.
 * `DICOM` transcoding is not available with the evaluation version.
 * Deferred large-value reading with `TagDataReadingStrategies.ReadLargeOnDemand` requires an on-premise license.
@@ -34,6 +34,10 @@ Every Aspose license comes with one-year subscription for free upgrades to new v
   * The folder containing the entry assembly (your .exe)
   * An embedded resource in the assembly that called the dll of the component (included in Aspose.Medical).
 * To avoid the limitations associated with the evaluation version, you need to set a license before using Aspose.Medical. You only have to set a license once per application or process.
+
+## ASP.NET Core DICOMweb applications
+
+DICOM processing through `Aspose.Medical.Dicom.Web.AspNetCore` uses the core `Aspose.Medical` licensing state and evaluation restrictions. Apply your license once during server startup, before accepting requests that process DICOM data. The bridge has no separate license activation API. See its [licensing and startup instructions]({{< ref "/10-net/20-developer-guide/110-dicomweb/40-aspnet-core" >}}).
 
 ## Applying a License
 
@@ -66,7 +70,7 @@ You can load a license from a stream. This C# code shows you how to apply a lice
 Aspose.Medical.License license = new ();
 
 // Sets the license file path
-using System.IO.FileStream licenseStream = File.OpenRead("Aspose.Medical.lic");
+using System.IO.FileStream licenseStream = System.IO.File.OpenRead("Aspose.Medical.lic");
 license.SetLicense(licenseStream);
 ```
 

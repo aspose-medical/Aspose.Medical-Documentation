@@ -23,10 +23,9 @@ public sealed class EmptyWorklistHandler :
     {
         cancellationToken.ThrowIfCancellationRequested();
         Aspose.Medical.Dicom.Web.DicomWebRequest request = message.Request;
-        // HttpRequestHeaders parses the Accept list, including quoted parameters and q values.
-        using System.Net.Http.HttpRequestMessage acceptParser = new();
-        acceptParser.Headers.TryAddWithoutValidation(
-            "Accept", request.Headers.GetCommaSeparatedValue("Accept") ?? string.Empty);
+        string accept = request.Headers.GetCommaSeparatedValue("Accept") ?? string.Empty;
+        using System.Net.Http.HttpRequestMessage negotiation = new();
+        negotiation.Headers.Accept.ParseAdd(accept);
         System.Net.Http.Headers.MediaTypeHeaderValue? selected = null;
         double bestQuality = 0;
         string[] responseMediaTypes =
@@ -41,18 +40,49 @@ public sealed class EmptyWorklistHandler :
             int controllingSpecificity = -1;
             int controllingParameterCount = -1;
             double offeredQuality = 0;
-            foreach (System.Net.Http.Headers.MediaTypeWithQualityHeaderValue range in acceptParser.Headers.Accept)
+            foreach (System.Net.Http.Headers.MediaTypeWithQualityHeaderValue range in negotiation.Headers.Accept)
             {
-                int specificity = MatchSpecificity(range, offered, out int parameterCount);
-                if (specificity < 0)
+                double quality = range.Quality ?? 1;
+                if (quality is < 0 or > 1)
+                    throw new System.FormatException("Accept quality must be between 0 and 1.");
+                string[] rangeParts = (range.MediaType ?? string.Empty).Split('/');
+                string[] offeredParts = (offered.MediaType ?? string.Empty).Split('/');
+                if (rangeParts.Length != 2 || offeredParts.Length != 2)
+                    continue;
+                bool allTypes = rangeParts[0] == "*";
+                bool allSubTypes = rangeParts[1] == "*";
+                if ((allTypes && !allSubTypes) ||
+                    (!allTypes && !rangeParts[0].Equals(offeredParts[0], System.StringComparison.OrdinalIgnoreCase)) ||
+                    (!allSubTypes && !rangeParts[1].Equals(offeredParts[1], System.StringComparison.OrdinalIgnoreCase)))
                     continue;
 
+                int parameterCount = 0;
+                bool parametersMatch = true;
+                foreach (System.Net.Http.Headers.NameValueHeaderValue parameter in range.Parameters)
+                {
+                    if (parameter.Name.Equals("q", System.StringComparison.OrdinalIgnoreCase))
+                        break;
+                    parameterCount++;
+                    bool found = false;
+                    foreach (System.Net.Http.Headers.NameValueHeaderValue offeredParameter in offered.Parameters)
+                        if (parameter.Name.Equals(offeredParameter.Name, System.StringComparison.OrdinalIgnoreCase) &&
+                            string.Equals(parameter.Value?.Trim('"'), offeredParameter.Value?.Trim('"'), System.StringComparison.OrdinalIgnoreCase))
+                        {
+                            found = true;
+                            break;
+                        }
+                    parametersMatch &= found;
+                }
+                if (!parametersMatch)
+                    continue;
+
+                int specificity = allTypes ? 0 : allSubTypes ? 1 : 2;
                 if (specificity > controllingSpecificity ||
                     (specificity == controllingSpecificity && parameterCount > controllingParameterCount))
                 {
                     controllingSpecificity = specificity;
                     controllingParameterCount = parameterCount;
-                    offeredQuality = range.Quality ?? 1;
+                    offeredQuality = quality;
                 }
             }
             if (offeredQuality > bestQuality)
@@ -66,51 +96,10 @@ public sealed class EmptyWorklistHandler :
                 new Aspose.Medical.Dicom.Web.DicomWebResponse(System.Net.HttpStatusCode.NotAcceptable));
 
         Aspose.Medical.Dicom.Web.DicomWebContent content =
-            DicomWebContent.FromDatasets(EmptyResults(), selected);
+            Aspose.Medical.Dicom.Web.DicomWebContent.FromDatasets(EmptyResults(), selected);
         Aspose.Medical.Dicom.Web.DicomWebApplicationResult result =
-            DicomWebResponse.Ok(content);
+            Aspose.Medical.Dicom.Web.DicomWebResponse.Ok(content);
         return System.Threading.Tasks.ValueTask.FromResult(result);
-    }
-
-    // Returns -1 when the Accept range does not cover the offered media type;
-    // otherwise 0 for */*, 1 for type/*, or 2 for a full media type.
-    private static int MatchSpecificity(
-        System.Net.Http.Headers.MediaTypeWithQualityHeaderValue range,
-        System.Net.Http.Headers.MediaTypeHeaderValue offered,
-        out int parameterCount)
-    {
-        parameterCount = 0;
-        string[] rangeParts = (range.MediaType ?? string.Empty).Split('/');
-        string[] offeredParts = (offered.MediaType ?? string.Empty).Split('/');
-        if (rangeParts.Length != 2 || offeredParts.Length != 2)
-            return -1;
-        bool matchesAllTypes = rangeParts[0] == "*" && rangeParts[1] == "*";
-        bool matchesAllSubTypes = rangeParts[1] == "*";
-        if ((!matchesAllTypes && !rangeParts[0].Equals(offeredParts[0], System.StringComparison.OrdinalIgnoreCase)) ||
-            (!matchesAllSubTypes && !rangeParts[1].Equals(offeredParts[1], System.StringComparison.OrdinalIgnoreCase)))
-            return -1;
-
-        // Every parameter of the range except q must be present in the offered media type.
-        foreach (System.Net.Http.Headers.NameValueHeaderValue parameter in range.Parameters)
-        {
-            if (parameter.Name.Equals("q", System.StringComparison.OrdinalIgnoreCase))
-                continue;
-            bool found = false;
-            foreach (System.Net.Http.Headers.NameValueHeaderValue offeredParameter in offered.Parameters)
-            {
-                if (offeredParameter.Name.Equals(parameter.Name, System.StringComparison.OrdinalIgnoreCase) &&
-                    string.Equals(offeredParameter.Value?.Trim('"'), parameter.Value?.Trim('"'),
-                        System.StringComparison.OrdinalIgnoreCase))
-                {
-                    found = true;
-                    break;
-                }
-            }
-            if (!found)
-                return -1;
-            parameterCount++;
-        }
-        return matchesAllTypes ? 0 : matchesAllSubTypes ? 1 : 2;
     }
 
     private static async System.Collections.Generic.IAsyncEnumerable<Aspose.Medical.Dicom.Dataset> EmptyResults()

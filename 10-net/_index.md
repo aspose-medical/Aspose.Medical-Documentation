@@ -22,6 +22,15 @@ Review the [requirements]({{< ref "/10-net/10-getting-started/20-requirements" >
 
 {{% /alert %}}
 
+## NuGet packages
+
+| Package | Use |
+| --- | --- |
+| [Aspose.Medical](https://www.nuget.org/packages/Aspose.Medical) | DICOM files, imaging, DIMSE networking, DICOMweb clients, and hosting-neutral DICOMweb services. |
+| [Aspose.Medical.Dicom.Web.AspNetCore](https://www.nuget.org/packages/Aspose.Medical.Dicom.Web.AspNetCore) | Hosting DICOMweb services with ASP.NET Core dependency injection, endpoints, HTTP responses, and WebSocket notifications. Restores the exact compatible core package as a dependency. |
+
+For the bridge package, see [requirements, installation, licensing, and a complete server example]({{< ref "/10-net/20-developer-guide/110-dicomweb/40-aspnet-core" >}}).
+
 ## Aspose.Medical for .NET Resources
 
 These are links to useful resources:
@@ -30,5 +39,5 @@ These are links to useful resources:
 - [Aspose.Medical for .NET Release Notes](https://releases.aspose.com/medical/net/release-notes/)
 - [Aspose.Medical for .NET Product Page](https://products.aspose.com/medical/net/)
 - [Download Aspose.Medical for .NET](https://releases.aspose.com/medical/net/)
-- [Install Aspose.Medical for .NET NuGet Package](https://www.nuget.org/packages/Aspose.Medical.NET/)
+- [Install Aspose.Medical for .NET NuGet Package](https://www.nuget.org/packages/Aspose.Medical/)
 - [Aspose.Medical for .NET API Reference Guide](https://reference.aspose.com/medical/net)

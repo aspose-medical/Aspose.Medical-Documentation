@@ -93,6 +93,8 @@ Aspose.Medical.Dicom.Imaging.Options.RenderOptions options = new()
 using Aspose.Medical.Imaging.PixelImage<Aspose.Medical.Imaging.Pixels.Bgra32> rawImage = dicomFile.RenderImage(options, 0);
 ```
 
+`RenderOptions` also overrides the VOI window (`Window`), selects one of the stored windows (`WindowIndex`) and scales the frame into a viewport (`Viewport`); see the Rendering Controls section of [Converting DICOM to JPEG, PNG, BMP and JPEG XL]({{< ref "10-net/20-developer-guide/55-converting-dicom-to-images/_index.md" >}}).
+
 ## Iterating Over All Frames in a Multi-Frame `DICOM` File
 
 Some `DICOM` files contain multiple image frames. You can iterate over all frames using `DicomFile.NumberOfFrames` and render each one sequentially.
@@ -156,6 +158,8 @@ Changing the rendered image does not update the DICOM dataset or its Pixel Data.
 
 ## Saving a Rendered Image
 
+To save a frame as JPEG, PNG, BMP or JPEG XL, use `DicomFile.SaveImage` or `PixelImage.Save`; see [Converting DICOM to JPEG, PNG, BMP and JPEG XL]({{< ref "10-net/20-developer-guide/55-converting-dicom-to-images/_index.md" >}}).
+
 `SaveAsPnmAsync` exports a binary PPM image with 8-bit RGB samples. Keep the image alive until the asynchronous save completes.
 
 ```csharp
@@ -164,4 +168,4 @@ using Aspose.Medical.Imaging.PixelImage<Aspose.Medical.Imaging.Pixels.Bgra32> im
 await image.SaveAsPnmAsync("frame.ppm", System.Threading.CancellationToken.None);
 ```
 
-For another format, implement `Aspose.Medical.Imaging.Codecs.IPixelImageEncoder` and pass it to `SaveAsync`. The file overload owns its output file; the `PipeWriter` overload leaves completion of the supplied writer to the caller. Saving a rendered image exports display pixels, while `DicomFile.Save` writes a DICOM file.
+For a format without a built-in encoder, implement `Aspose.Medical.Imaging.Codecs.IPixelImageEncoder` and pass it to `SaveAsync`. The file overload owns its output file; the `PipeWriter` overload leaves completion of the supplied writer to the caller. Saving a rendered image exports display pixels, while `DicomFile.Save` writes a DICOM file.

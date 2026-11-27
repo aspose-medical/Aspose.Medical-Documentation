@@ -13,14 +13,14 @@ Register on `DicomWebApplication.CreateBuilder()` or use the matching `DicomWebA
 
 | Registration | Required provider | Optional provider | Transactions supplied |
 | --- | --- | --- | --- |
-| `AddStandardStudiesService` | `IDicomWebStudiesProvider`, `IDicomWebRepresentationProvider` in the current source | Options | Study, series, and instance search, store, metadata, DICOM and bulk/frame retrieval, plus WADO-URI DICOM retrieval. Rendered routes, including WADO-URI rendered retrieval and thumbnails, depend on declared representation media types. The standard handler does not implement MPR or 3D volume rendering. |
+| `AddStandardStudiesService` | `IDicomWebStudiesProvider`, `IDicomWebRepresentationProvider` | Options | Study, series, and instance search, store, metadata, DICOM and bulk/frame retrieval, plus WADO-URI DICOM retrieval. Rendered routes, including WADO-URI rendered retrieval and thumbnails, depend on declared representation media types. The standard handler does not implement MPR or 3D volume rendering. |
 | `AddStandardWorklistService` | `IDicomWebWorkitemProvider` | `IDicomWebSubscriptionProvider`, options | Create, retrieve, update, change state, search; cancellation request, subscriptions, and notification connection when subscriptions are supplied; filtered subscription routes when the provider declares support |
 | `AddStandardStorageCommitmentService` | `IDicomWebStorageCommitmentProvider` | — | Request and check result |
 | `AddStandardModalityWorklistService` | `IDicomWebModalityWorklistProvider` | Options | Search scheduled procedure steps |
 | `AddStandardModalityPerformedProcedureStepService` | `IDicomWebMppsProvider` | — | Create, update, retrieve performed procedure steps |
 | `AddStandardNonPatientInstanceService` | `IDicomWebNonPatientInstanceProvider` | Options | Search, store, retrieve non-patient instances |
 
-The current `AddStandardStudiesService` source dereferences `representations.SupportedMediaTypes` during registration. Supply a representation provider, even if its supported media type map is empty. Its default `RetrieveAsync` can render simple JPEG frames; controls such as viewport, window, and ICC profile, and whole multi-frame rendering require an application renderer. Advertise only combinations your provider can produce.
+`AddStandardStudiesService` requires both storage and representation providers. Supply a representation provider even when no rendered formats are available; its supported media type map can be empty. Its default `RetrieveAsync` can render simple JPEG frames; controls such as viewport, window, and ICC profile, whole multi-frame rendering, and images with more than 65500 rows or columns require an application renderer. The default thumbnail policy passes over such large images, and a rendered or thumbnail request for one such instance or for frames of it is answered 406 Not Acceptable. Advertise only combinations your provider can produce.
 
 The current standard representation handler throws `NotSupportedException` for every MPR and 3D volume-rendering transaction, even if its provider declares a media type. Do not advertise those transaction keys with the standard handler. A replacement custom handler can implement a selected transaction; it must supply its own rendering and response policy. An uncaught `NotSupportedException` follows the host exception pipeline rather than becoming a DICOMweb error response.
 
@@ -165,8 +165,8 @@ public sealed class NoRenderedRepresentations : Aspose.Medical.Dicom.Web.Provide
 {
     public System.Collections.Immutable.ImmutableDictionary<Aspose.Medical.Dicom.Web.DicomWebTransaction,
         System.Collections.Immutable.ImmutableArray<string>> SupportedMediaTypes { get; } =
-        ImmutableDictionary<DicomWebTransaction,
-            ImmutableArray<string>>.Empty;
+        System.Collections.Immutable.ImmutableDictionary<Aspose.Medical.Dicom.Web.DicomWebTransaction,
+            System.Collections.Immutable.ImmutableArray<string>>.Empty;
 
     public System.Collections.Immutable.ImmutableArray<string> GetResponseMediaTypes(
         Aspose.Medical.Dicom.Web.Providers.DicomWebRepresentationRequest request) => [];
@@ -177,7 +177,7 @@ Register both objects on the hosting-neutral builder:
 
 ```csharp
 Aspose.Medical.Dicom.Web.DicomWebApplication application =
-    DicomWebApplication.CreateBuilder()
+    Aspose.Medical.Dicom.Web.DicomWebApplication.CreateBuilder()
         .AddStandardStudiesService(new InMemoryStudies(), new NoRenderedRepresentations())
         .Build();
 ```
@@ -217,7 +217,7 @@ Return `Stored` or `Warning` only when the individual instance has been stored; 
 | At least one stored instance, with warnings or failures | `202 Accepted` | `200 OK` |
 | All instances failed | `409 Conflict` | `409 Conflict` |
 
-Inspect the response dataset even after a successful HTTP status. `ReferencedSOPSequence` identifies stored instances and their optional `WarningReason`; `FailedSOPSequence` identifies rejected instances and their `FailureReason`. The typed client's `StoreInstancesResult.Response` contains that dataset for successful HTTP responses. For an all-failed `409`, use the `DicomWebClientException` response diagnostics or the raw client response described in the [client guide]({{< ref "/10-net/20-developer-guide/110-dicomweb/50-client" >}}). A Studies request restricted to one study reports a mismatched Study Instance UID as a failed instance with reason `0xA900` before calling the provider.
+Inspect the response dataset even after a successful HTTP status. `ReferencedSOPSequence` identifies stored instances and their optional `WarningReason`; `FailedSOPSequence` identifies rejected instances and their `FailureReason`. The typed client's `StoreInstancesResult.Response` contains that dataset for successful HTTP responses. For an all-failed `409`, the typed client throws `DicomWebClientException`. Read the parsed report from `ResponseDataset` when available. See the [client guide]({{< ref "/10-net/20-developer-guide/110-dicomweb/50-client" >}}). A Studies request restricted to one study reports a mismatched Study Instance UID as a failed instance with reason `0x0110` (Processing failure) before calling the provider.
 
 The ASP.NET Core equivalent for the example is `services.AddScoped<IDicomWebModalityWorklistProvider, EmptyModalityWorklist>()` plus `services.AddDicomWeb().AddStandardModalityWorklistService()`; see the [complete application]({{< ref "/10-net/20-developer-guide/110-dicomweb/40-aspnet-core" >}}). The standard engine can be combined with a custom replacement for a single transaction; see [custom handlers]({{< ref "/10-net/20-developer-guide/110-dicomweb/20-custom-handlers" >}}).
 

@@ -93,7 +93,7 @@ This client example requests commitment for one already stored SOP Instance and 
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });
@@ -192,7 +192,7 @@ A Non-Patient Instance store returns `200 OK` when any instance was stored, incl
 ```csharp
 using System.Net.Http.HttpClient transport = new();
 Aspose.Medical.Dicom.Web.DicomWebClient client = new(transport,
-    new DicomWebClientOptions
+    new Aspose.Medical.Dicom.Web.DicomWebClientOptions
     {
         BaseUri = new System.Uri("https://example.org/dicomweb/")
     });
@@ -210,7 +210,7 @@ Aspose.Medical.Dicom.Web.DicomWebClientResult<Aspose.Medical.Dicom.Web.Transacti
 System.Console.WriteLine(retrieved.Value.File.Dataset.Count);
 await using Aspose.Medical.Dicom.Web.DicomWebClientStream<Aspose.Medical.Dicom.Dataset> matches =
     await client.NonPatientInstances.SearchAsync("protocol-approvals",
-        new DicomWebSearchOptions
+        new Aspose.Medical.Dicom.Web.DicomWebSearchOptions
         {
             MatchingParameters =
             [

@@ -7,15 +7,56 @@ url: /net/developer-guide/dicomweb/aspnet-core/
 
 # ASP.NET Core integration
 
-Reference the local `Aspose.Medical.Dicom.Web.AspNetCore` project or its matching package and the main `Aspose.Medical` assembly. The checked-out integration project targets **.NET 10** and references `Microsoft.AspNetCore.App`. `AddDicomWeb()` registers a scoped hosting-neutral application and returns `DicomWebAspNetCoreBuilder`. Its overload accepts an `Action<DicomWebAspNetCoreOptions>`. `ConfigureApplication(Action<DicomWebApplicationBuilder>)` applies route and behavior changes whenever a scoped application is built.
+[Aspose.Medical.Dicom.Web.AspNetCore](https://www.nuget.org/packages/Aspose.Medical.Dicom.Web.AspNetCore) is a separate NuGet package for hosting Aspose.Medical DICOMweb applications in ASP.NET Core. It registers application services with dependency injection, maps a DICOMweb service root to endpoints, writes HTTP responses, and connects notification sessions to WebSockets. The core `Aspose.Medical` package supplies the DICOM data model, transaction dispatch, standard handlers, provider contracts, and client APIs.
+
+## Requirements
+
+- **Development:** the .NET 10 SDK and a project targeting `net10.0`.
+- **Hosting:** ASP.NET Core 10 (`Microsoft.AspNetCore.App`). Framework-dependent deployments require the ASP.NET Core runtime on the server; self-contained deployments include the required runtime components. The .NET runtime alone is insufficient for this host.
+- **Project type:** an ASP.NET Core application using `Microsoft.NET.Sdk.Web` references the ASP.NET Core shared framework automatically. The bridge declares its shared-framework requirement in the package; do not install `Microsoft.AspNetCore.App` as a NuGet package. See Microsoft's [shared-framework guidance](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/target-aspnetcore?view=aspnetcore-10.0#use-the-aspnet-core-shared-framework).
+
+Use an operating system and architecture supported by .NET 10, as described in the main [requirements guide]({{< ref "/10-net/10-getting-started/20-requirements" >}}). The host supplies TLS, authentication, authorization, CORS, request limits, and any application storage or workflow services used by its handlers.
+
+## Installation
+
+Create an ASP.NET Core application and install the bridge package:
+
+```shell
+dotnet new web -n DicomWebServer --framework net10.0
+cd DicomWebServer
+dotnet add package Aspose.Medical.Dicom.Web.AspNetCore
+```
+
+For an existing ASP.NET Core project, run only the `dotnet add package` command in its project directory. In Visual Studio, open **Tools > NuGet Package Manager > Manage NuGet Packages for Solution**, search for `Aspose.Medical.Dicom.Web.AspNetCore`, and install it into the server project.
+
+### Core package dependency
+
+NuGet automatically restores `Aspose.Medical` as a separate dependency. Each bridge release declares an exact compatible core version; a constraint such as `[26.10.0]` requires core version `26.10.0`. Check the selected bridge version's **Dependencies** on its NuGet page when upgrading, and align any direct `Aspose.Medical` reference in your project with that requirement.
+
+The bridge package contains its own assembly and XML API documentation. It does not embed the core assembly or core source code. Publish and deploy the application with both restored packages; copying only `Aspose.Medical.Dicom.Web.AspNetCore.dll` is insufficient. The DICOMweb APIs keep the `Aspose.Medical.Dicom.Web` namespace, including the ASP.NET Core registration and endpoint extensions.
+
+## Evaluation and licensing
+
+Installing the bridge package does not activate an Aspose.Medical license. DICOM processing through the bridge uses the core library's licensing state and remains subject to its evaluation and feature-specific restrictions. See the main [licensing guide]({{< ref "/10-net/10-getting-started/40-licensing" >}}) for license loading and evaluation limits, or [request a temporary license](https://purchase.aspose.com/temporary-license/) for evaluation.
+
+Apply your Aspose.Medical license once during application startup, before accepting requests that process DICOM data. For a license file, add the following before `app.RunAsync()` in `Program.cs`:
+
+```csharp
+Aspose.Medical.License license = new();
+license.SetLicense("Aspose.Medical.lic");
+```
+
+The bridge has no separate license activation API. If using metered licensing, call `SetMeteredKey` on an `Aspose.Medical.Metered` instance during startup instead of loading a license file. Do not initialize or reset licensing for each HTTP request.
 
 ## Complete minimal application: standard handler
 
 This `Program.cs` is a working read-only MWL-RS server with an intentionally empty in-memory worklist. It demonstrates the complete provider contract and responds to search requests without installing persistence:
 
+`AddDicomWeb()` registers a scoped DICOMweb application and returns `DicomWebAspNetCoreBuilder`. Its overload accepts an `Action<DicomWebAspNetCoreOptions>`. `ConfigureApplication(Action<DicomWebApplicationBuilder>)` configures the application built for each request scope.
+
 ```csharp
 Microsoft.AspNetCore.Builder.WebApplicationBuilder builder =
-    WebApplication.CreateBuilder(args);
+    Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder(args);
 Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddScoped<
     Aspose.Medical.Dicom.Web.Providers.IDicomWebModalityWorklistProvider,
     EmptyModalityWorklist>(builder.Services);
@@ -91,7 +132,7 @@ An explicitly built application can be mapped without `AddDicomWeb`:
 
 ```csharp
 Aspose.Medical.Dicom.Web.DicomWebApplication application =
-    DicomWebApplication.CreateBuilder()
+    Aspose.Medical.Dicom.Web.DicomWebApplication.CreateBuilder()
         .AddStandardModalityWorklistService(new EmptyModalityWorklist())
         .Build();
 Aspose.Medical.Dicom.Web.DicomWebEndpointRouteBuilderExtensions.MapDicomWeb(app, "/dicomweb", application);
