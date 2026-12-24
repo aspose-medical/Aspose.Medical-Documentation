@@ -47,7 +47,7 @@ Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open(
 
 ### Load DICOM File with Deferred Loading of Large Tags
 
-This strategy loads small values immediately and defers large values until accessed. It requires an on-premise license and is unsupported for a deflated dataset transfer syntax; use `ReadAll` or `SkipLargeTags` for deflated input. For path-based reading, keep the original file available and unchanged until all deferred values have been read. For stream-based reading, the stream must support seeking and remain open and unchanged for that period. Do not overwrite the input file while deferred values still refer to it.
+This strategy loads small values immediately and defers large values until accessed. It requires a license of the whole product (a license file or a metered license) and is unsupported for a deflated dataset transfer syntax; use `ReadAll` or `SkipLargeTags` for deflated input. For path-based reading, keep the original file available and unchanged until all deferred values have been read. For stream-based reading, the stream must support seeking and remain open and unchanged for that period. Do not overwrite the input file while deferred values still refer to it.
 
 ```csharp
 Aspose.Medical.Dicom.DicomFile dicomFile = DicomFile.Open(

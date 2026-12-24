@@ -261,7 +261,7 @@ To write another format, implement `Aspose.Medical.Imaging.Codecs.IPixelImageEnc
 
 ## Evaluation Mode
 
-When the library is not licensed, every image produced by the methods on this page carries the evaluation watermark, in every format. See [Licensing]({{< ref "/10-net/10-getting-started/40-licensing" >}}) for how to apply a license.
+When the library is not licensed, every image produced by the methods on this page carries the evaluation watermark, in every format. A license file and a metered license of the whole product remove the watermark; a metered license of a plugin does not. See [Licensing]({{< ref "/10-net/10-getting-started/40-licensing" >}}) for how to apply a license.
 
 - `RenderImage` draws the watermark on the rendered frame, after the viewport scaling and the overlays, so `SaveImage` and `SaveImages` write it too.
 - The encoders of the library (JPEG, PNG, BMP, JPEG XL and PPM) draw the watermark on any image that does not carry it yet, for example an image built from your own pixels or a rendered image whose rows you have edited through `AccessPixelRows`. The image in memory is not changed; only the encoded output has the watermark. An image that `RenderImage` has already watermarked is not watermarked once more.

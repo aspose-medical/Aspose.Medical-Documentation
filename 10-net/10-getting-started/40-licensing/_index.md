@@ -20,7 +20,9 @@ Every Aspose license comes with one-year subscription for free upgrades to new v
 * While Aspose.Medical evaluation version (without a license specified) provides full product functionality, it inserts an evaluation watermark at the rendered images and at the images written by its JPEG, PNG, BMP, JPEG XL and PPM encoders (see [Converting DICOM to JPEG, PNG, BMP and JPEG XL]({{< ref "/10-net/20-developer-guide/55-converting-dicom-to-images" >}})), and adds a license message during save operations.
 * Some tags can't be anonymized using the evaluation version.
 * `DICOM` transcoding is not available with the evaluation version.
-* Deferred large-value reading with `TagDataReadingStrategies.ReadLargeOnDemand` requires an on-premise license.
+* Deferred large-value reading with `TagDataReadingStrategies.ReadLargeOnDemand` is not available with the evaluation version.
+
+A license file and a metered license of the whole product remove all these limitations. A metered license covers the whole product when it is issued for Aspose.Medical for .NET, Aspose.Total for .NET or Conholdate.Total for .NET. A metered license of a plugin removes only the limitations of that plugin: the limitations of the other features, such as `DICOM` transcoding, deferred large-value reading and the evaluation watermark, stay.
 
 ## Licensing in Aspose.Medical
 
