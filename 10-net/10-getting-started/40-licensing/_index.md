@@ -97,4 +97,44 @@ Aspose.Medical.License license = new ();
 license.SetLicense("Aspose.Medical.lic");
 ```
 
+### Metered License
+
+A metered license is applied with a pair of keys instead of a license file. Aspose.Medical activates the license online: it sends the keys to the Aspose licensing services and receives an access token of this license.
+
+This C# code shows you how to apply a metered license:
+
+```csharp
+// Instantiates the Metered class
+Aspose.Medical.Metered metered = new ();
+
+// Sets the public and the private key of the metered license
+metered.SetMeteredKey("PublicKey", "PrivateKey");
+```
+
+If the keys are rejected or the licensing services cannot be reached, `SetMeteredKey` throws an `InvalidOperationException` and the product stays in the evaluation mode.
+
+#### Starting when the licensing services are unavailable
+
+An application can save the access token after an activation and pass it to `SetMeteredKey` at the next start. With a saved token the application starts as licensed even when the licensing services are temporarily unavailable.
+
+```csharp
+const string tokenFile = "metered-token.txt";
+
+// Reads the token saved at an earlier start, if there is one
+string? savedToken = System.IO.File.Exists(tokenFile) ? System.IO.File.ReadAllText(tokenFile) : null;
+
+Aspose.Medical.Metered metered = new ();
+metered.SetMeteredKey("PublicKey", "PrivateKey", savedToken);
+
+// Saves the current token for the next start
+System.IO.File.WriteAllText(tokenFile, metered.GetAccessToken());
+```
+
+**Note**:
+- Aspose.Medical always tries to activate the license online first. It uses the saved token only when the licensing services are temporarily unavailable.
+- An access token is valid for up to seven days and works only with the keys it was issued for. An expired or modified token is rejected.
+- A saved token does not activate a license that the licensing services reject.
+- Aspose.Medical renews the token while the application runs. A long-running application can save the result of `GetAccessToken` again from time to time, for example once a day.
+- Store the token as securely as the private key.
+
 **Note**: The `license.SetLicense` method is **not thread-safe**. If this method has to be called simultaneously from many threads, you may want to use synchronization primitives (like a lock) to avoid issues.
